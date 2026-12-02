@@ -11,9 +11,15 @@ globalThis.fetch = async (input, ...options) => {
 };
 let packet;
 globalThis.self = { postMessage: (value) => { packet = value; } };
-await import('../dist/worker.js');
+const index = new URL('../dist/index.html', import.meta.url);
+const html = await readFile(index, 'utf8');
+const script = html.match(/src="(\.\/assets\/[0-9a-f]{16}\/app\.js)"/)?.[1];
+assert.ok(script, 'El HTML debe apuntar a los archivos de una versión identificada.');
+const release = new URL('./', new URL(script, index));
+assert.ok(html.includes(script.replace('app.js', 'styles.css')));
+await import(new URL('worker.js', release).href);
 
-const scenario = JSON.parse(await readFile(new URL('../dist/demo.json', import.meta.url), 'utf8'));
+const scenario = JSON.parse(await readFile(new URL('demo.json', release), 'utf8'));
 await self.onmessage({ data: { id: 1, scenario, seed: 7, budget: 3000 } });
 assert.equal(packet.id, 1);
 assert.ok(packet.report, packet.error);
@@ -31,7 +37,7 @@ assert.notDeepEqual(result.schedule, original);
 assert.ok(!result.schedule.some((position) => position?.[0] === blocked[0] && position[1] === blocked[1]));
 console.log('El worker inicia el motor y recalcula un horario factible con el bloqueo.');
 
-const saturated = JSON.parse(await readFile(new URL('../dist/demo-saturated.json', import.meta.url), 'utf8'));
+const saturated = JSON.parse(await readFile(new URL('demo-saturated.json', release), 'utf8'));
 await self.onmessage({ data: { id: 3, scenario: saturated, seed: 7, budget: 3000 } });
 assert.equal(packet.id, 3);
 assert.ok(packet.report, packet.error);
