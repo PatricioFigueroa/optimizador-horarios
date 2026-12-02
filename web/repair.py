@@ -52,8 +52,6 @@ def repair_neighborhood(index, source, released, incumbent, rng, cap, *, style="
             masks = index.propagate(masks, i, option)
 
     order = index.session_order(rng)
-    cheapest = tuple(sum(1 << k for k, charge in enumerate(penalties) if not charge)
-                     for penalties in index.pref)
     assigned = len(values) - len(masks)
     paid = sum(index.pref[i][option] for i, option in enumerate(values) if option is not None)
 
@@ -70,7 +68,7 @@ def repair_neighborhood(index, source, released, incumbent, rng, cap, *, style="
             return False
         if incumbent.score.hard == 0:
             # Hours spent idle in a partial schedule may decrease. The preference bound is safe.
-            unavoidable = sum(not (mask & cheapest[i]) for i, mask in remaining.items())
+            unavoidable = sum(not (mask & index.preferred_options[i]) for i, mask in remaining.items())
             if paid_cost + unavoidable >= incumbent.score.soft:
                 return False
         i = index.choose_session(remaining, style, order)
@@ -149,19 +147,19 @@ def optimize_guided(problem, method, seed, budget):
         return incumbent.result(setup_ms)
 
     stagnation = 0
-    attempts = 0
-    while counter.remaining and (incumbent.score.hard or incumbent.score.soft):
+    # Small neighborhoods improve quickly. Larger ones can break interacting assignments.
+    sizes = (21, 6, 9, 14)
+    for attempt in range(budget):
+        if not counter.remaining or (incumbent.score.hard == 0 and incumbent.score.soft == 0):
+            break
         before = counter.used
         previous = incumbent.score
-        attempts += 1
-        target_size = min(len(index.domains), 6 + 2 * (stagnation % 6))
+        target_size = min(len(index.domains), sizes[attempt % len(sizes)] + stagnation % 4)
         released = select_released(index, incumbent.values, rng, target_size)
-        limit = 60 + 20 * (stagnation % 6)
+        limit = 85 + 25 * (stagnation % 6)
         repair_neighborhood(index, incumbent.values, released, incumbent, rng, limit,
                             stop_on_feasible=bool(previous.hard))
         stagnation = stagnation + 1 if incumbent.score == previous else 0
         if counter.used == before and stagnation >= 12:
-            break
-        if attempts >= budget:
             break
     return incumbent.result(setup_ms)

@@ -69,6 +69,10 @@ class ConstraintIndex:
             PREFERENCE_COST * bool(session.preferred and slot not in session.preferred)
             for slot, _ in self.domains[i]
         ) for i, session in enumerate(sessions))
+        self.preferred_options = tuple(
+            sum(1 << option for option, penalty in enumerate(options) if not penalty)
+            for options in self.pref
+        )
 
     def schedule(self, values):
         return tuple(self.domains[i][option] if option is not None else None

@@ -40,3 +40,17 @@ assert.equal(packet.report.results.hybrid.feasible, true);
 assert.equal(packet.report.results.hybrid.schedule.filter(Boolean).length, 36);
 assert.ok(packet.report.results.hybrid.evaluations <= 3000);
 console.log('La búsqueda híbrida completa las 36 sesiones del caso saturado.');
+
+const saturatedBlock = [6, 'Laboratorio'];
+await self.onmessage({
+  data: { id: 4, scenario: { ...saturated, blocked: [saturatedBlock] }, seed: 7, budget: 3000 },
+});
+assert.equal(packet.id, 4);
+assert.ok(packet.report, packet.error);
+const partial = packet.report.results.hybrid;
+assert.equal(partial.feasible, false);
+assert.equal(partial.score.hard, partial.score.pending);
+assert.ok(!partial.schedule.some((position) =>
+  position?.[0] === saturatedBlock[0] && position[1] === saturatedBlock[1]
+));
+console.log('Con capacidad insuficiente, el motor distingue un horario parcial.');
