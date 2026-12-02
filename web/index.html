@@ -22,10 +22,13 @@
     <section class="intro" aria-labelledby="title">
       <div>
         <h1 id="title">Optimizador de<br class="desktop-break"> horarios escolares</h1>
-        <p>Compara tres métodos para asignar talleres a bloques y salas. Prueba qué pasa cuando un espacio deja de estar disponible.</p>
+        <p>Compara métodos para asignar talleres a bloques y salas. Prueba qué pasa cuando un espacio deja de estar disponible.</p>
       </div>
       <div class="scenario-summary" aria-label="Escenario">
-        <strong id="scenario-name">Colegio de ejemplo</strong>
+        <label>Escenario<select id="scenario" disabled>
+          <option value="demo">Colegio de ejemplo</option>
+          <option value="saturated">Colegio saturado</option>
+        </select></label>
         <span id="scenario-summary">Talleres · salas · docentes</span>
       </div>
     </section>
@@ -57,8 +60,11 @@
             <button data-method="first" type="button" aria-pressed="false">
               <span><strong>Primera mejora</strong><small>Búsqueda local</small></span><span class="method-result"></span>
             </button>
-            <button data-method="annealing" type="button" aria-pressed="true">
+            <button data-method="annealing" type="button" aria-pressed="false">
               <span><strong>Recocido simulado</strong><small>Simulated annealing</small></span><span class="method-result"></span>
+            </button>
+            <button data-method="hybrid" type="button" aria-pressed="true">
+              <span><strong>Búsqueda híbrida</strong><small>Repara varias sesiones</small></span><span class="method-result"></span>
             </button>
           </div>
         </section>
@@ -68,7 +74,7 @@
         <div class="schedule-head">
           <div>
             <h2 id="schedule-title">Horario semanal</h2>
-            <p id="schedule-method">Recocido simulado</p>
+            <p id="schedule-method">Búsqueda híbrida</p>
           </div>
           <span id="status" class="status" role="status">Cargando motor…</span>
         </div>
@@ -89,7 +95,7 @@
     <section id="metodo" class="card explanation" aria-labelledby="explanation-title">
       <div>
         <h2 id="explanation-title">Cómo se compara</h2>
-        <p>Las dos búsquedas parten del mismo horario. Primero intentan ubicar todas las sesiones sin topes. Luego reducen las horas muertas y los bloques poco convenientes.</p>
+        <p>Primera mejora y recocido comparten el horario inicial. La búsqueda híbrida prueba distintos horarios de partida y reasigna grupos de sesiones. Todos los métodos priorizan eliminar topes antes de mejorar las preferencias.</p>
       </div>
       <div id="comparison-detail">
         <p id="method-detail"></p>

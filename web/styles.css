@@ -32,7 +32,7 @@ h1, h2, p { margin: 0; }
 h1 { font: 500 clamp(2.7rem, 5.6vw, 5.2rem)/.97 Georgia, "Times New Roman", serif; letter-spacing: -.054em; }
 .intro p { max-width: 58ch; color: var(--muted); line-height: 1.52; margin-top: 18px; }
 .scenario-summary { border-left: 2px solid #b3c7b8; padding: 5px 0 5px 15px; display: grid; gap: 5px; }
-.scenario-summary strong { font-size: .95rem; }
+.scenario-summary label { min-width: min(230px, 100%); }
 .scenario-summary span { color: var(--muted); font-size: .85rem; }
 .workspace { display: grid; grid-template-columns: minmax(225px, 258px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .controls { display: grid; gap: 13px; }
@@ -124,7 +124,7 @@ select { width: 100%; min-height: 40px; padding: 8px 10px; background: #fff; bor
   .controls { grid-template-columns: minmax(0,1fr); gap: 8px; }
   #block-form { grid-template-columns: 1fr 1fr; gap: 7px; }
   #block-form > button { grid-column: 1/-1; }
-  .methods { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .methods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .methods button { display: grid; align-content: space-between; padding: 7px 5px; }
   .methods strong { font-size: .77rem; }
   .methods small { display: none; }

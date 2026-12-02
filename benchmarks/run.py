@@ -56,7 +56,7 @@ def run(trials, budget, output):
         problem = Problem.from_dict(data)
         reference = (exact_solution(problem) if family not in {"mediana", "saturada"}
                      else {"status": "", "objective": None})
-        for method, result in compare(data, seed, budget)["results"].items():
+        for method, result in compare(data, seed, budget, include_hybrid=False)["results"].items():
             score = result["score"]
             optimum = reference["objective"] if reference["status"] == "OPTIMAL" else None
             gap = score["soft"] - optimum if result["feasible"] and optimum is not None else None

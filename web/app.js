@@ -3,14 +3,15 @@ const methodButtons = [...document.querySelectorAll('[data-method]')];
 const methods = {
   greedy: { title: 'Constructivo', detail: 'Asigna las sesiones en orden aleatorio. Elige la mejor ubicación disponible para cada una.' },
   first: { title: 'Primera mejora', detail: 'Acepta el primer vecino que reduce el costo y repite hasta agotar las mejoras o el presupuesto.' },
+  hybrid: { title: 'Búsqueda híbrida', detail: 'Combina tres criterios de construcción, retroceso acotado y reparaciones que reasignan varias sesiones juntas.' },
   annealing: { title: 'Recocido simulado', detail: 'Puede aceptar un costo mayor al comienzo para explorar otras asignaciones. Conserva el mejor horario que encuentra.' },
 };
 const seed = 7;
 const budget = 3000;
 const narrowScreen = matchMedia('(max-width: 700px)');
 const number = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
-let scenario, report, original, activeBlock, worker, requestedBlock;
-let selectedMethod = 'annealing';
+let scenario, scenarios, report, original, activeBlock, worker, requestedBlock;
+let selectedMethod = 'hybrid';
 let busy = true;
 let requestId = 0;
 
@@ -36,6 +37,7 @@ function setBusy(value) {
   busy = value;
   $('apply').disabled = value || !report;
   $('reset').disabled = value;
+  $('scenario').disabled = value || !scenarios;
   $('calendar').setAttribute('aria-busy', String(value));
   if (value) {
     $('status').className = 'status';
@@ -137,7 +139,8 @@ function render() {
   }
   $('method-detail').textContent = methods[selectedMethod].detail;
   const changes = schedule.filter((position, i) => !samePosition(position, baseline[i])).length;
-  $('execution-detail').textContent = number.format(result.evaluations) + ' vecinos evaluados · ' +
+  const attempts = selectedMethod === 'hybrid' ? ' intentos de asignación' : ' vecinos evaluados';
+  $('execution-detail').textContent = number.format(result.evaluations) + attempts + ' · ' +
     number.format(result.total_ms) + ' ms · Semilla ' + seed +
     (changes ? ' · ' + changes + (changes === 1 ? ' sesión cambió' : ' sesiones cambiaron') : '');
   renderCalendar(schedule, baseline);
@@ -218,22 +221,43 @@ $('retry').addEventListener('click', () => {
   else start();
 });
 
+$('scenario').addEventListener('change', () => {
+  openScenario($('scenario').value);
+});
+
+function openScenario(key) {
+  scenario = scenarios[key];
+  report = original = activeBlock = null;
+  renderBlock();
+  $('calendar').replaceChildren();
+  $('pending').hidden = true;
+  $('execution-detail').textContent = '';
+  $('method-detail').textContent = methods[selectedMethod].detail;
+  for (const button of methodButtons) button.querySelector('.method-result').textContent = '';
+  for (const id of ['metric-cost', 'metric-gaps', 'metric-preferences']) $(id).textContent = '—';
+  $('scenario-summary').textContent = scenario.sessions.length + ' sesiones · ' +
+    scenario.rooms.length + ' salas · ' + new Set(scenario.sessions.map((s) => s.teacher)).size + ' docentes';
+  $('room').replaceChildren(...scenario.rooms.map((room) => option(room, room)));
+  const totalSlots = scenario.days.length * scenario.periods.length;
+  $('period').replaceChildren(...Array.from({ length: totalSlots }, (_, slot) => option(slot, locationLabel(slot))));
+  $('period').value = String(scenario.periods.length + 1);
+  $('day-view').replaceChildren(...scenario.days.map((day, i) => option(i, day)));
+  run(null);
+}
+
+async function loadScenario(file) {
+  const response = await fetch(new URL(file, import.meta.url));
+  if (!response.ok) throw new Error('No se pudieron cargar los escenarios.');
+  return response.json();
+}
+
 async function start() {
   setBusy(true);
   $('fatal').hidden = true;
   try {
-    const response = await fetch(new URL('./demo.json', import.meta.url));
-    if (!response.ok) throw new Error('No se pudo cargar el colegio de ejemplo.');
-    scenario = await response.json();
-    $('scenario-name').textContent = scenario.name;
-    $('scenario-summary').textContent = scenario.sessions.length + ' sesiones · ' +
-      scenario.rooms.length + ' salas · ' + new Set(scenario.sessions.map((s) => s.teacher)).size + ' docentes';
-    $('room').append(...scenario.rooms.map((room) => option(room, room)));
-    const totalSlots = scenario.days.length * scenario.periods.length;
-    for (let slot = 0; slot < totalSlots; slot++) $('period').append(option(slot, locationLabel(slot)));
-    $('period').value = String(scenario.periods.length + 1);
-    $('day-view').append(...scenario.days.map((day, i) => option(i, day)));
-    run(null);
+    const [demo, saturated] = await Promise.all([loadScenario('demo.json'), loadScenario('demo-saturated.json')]);
+    scenarios = { demo, saturated };
+    openScenario($('scenario').value);
   } catch (error) {
     showError(error.message);
   }

@@ -287,7 +287,7 @@ def optimize(problem: Problem, initial: Schedule, method: str, seed: int, budget
     return Result(best, best_score, count, (perf_counter() - started) * 1000, first_feasible, trace)
 
 
-def compare(data, seed=12, budget=4500):
+def compare(data, seed=12, budget=4500, *, include_hybrid=True):
     problem = Problem.from_dict(data)
     started = perf_counter()
     initial = construct(problem, seed)
@@ -299,4 +299,10 @@ def compare(data, seed=12, budget=4500):
         if report["first_feasible_ms"] is not None:
             report["first_feasible_ms"] = round(construction_ms + report["first_feasible_ms"], 2)
         results[method] = report
+    if include_hybrid:
+        from .repair import optimize_guided
+
+        hybrid = optimize_guided(problem, "híbrido", seed, budget).export(problem)
+        hybrid["total_ms"] = hybrid["elapsed_ms"]
+        results["hybrid"] = hybrid
     return {"seed": seed, "budget": budget, "hard_weight": problem.hard_weight, "results": results}

@@ -1,12 +1,17 @@
 import { loadPyodide } from './runtime/pyodide.mjs';
 
 async function initialize() {
-  const [runtime, engine] = await Promise.all([
+  const files = ['engine.py', 'guided.py', 'repair.py'];
+  const [runtime, sources] = await Promise.all([
     loadPyodide(),
-    fetch(new URL('./engine.py', import.meta.url)),
+    Promise.all(files.map(async (name) => {
+      const response = await fetch(new URL(name, import.meta.url));
+      if (!response.ok) throw new Error('No fue posible abrir el motor de horarios.');
+      return response.text();
+    })),
   ]);
-  if (!engine.ok) throw new Error('No fue posible abrir el motor de horarios.');
-  runtime.FS.writeFile('engine.py', await engine.text());
+  runtime.FS.mkdir('web');
+  files.forEach((name, i) => runtime.FS.writeFile('web/' + name, sources[i]));
   return runtime;
 }
 
@@ -17,7 +22,7 @@ self.onmessage = async ({ data }) => {
     python.globals.set('request_json', JSON.stringify(data));
     const serialized = await python.runPythonAsync(`
 import json
-from engine import compare
+from web.engine import compare
 request = json.loads(request_json)
 json.dumps(compare(request["scenario"], request["seed"], request["budget"]))
 `);
