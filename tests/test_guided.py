@@ -1,10 +1,10 @@
 import json
 from pathlib import Path
+from random import Random
 import unittest
 
 from web.engine import Problem, score_schedule, validate_schedule
 from web.guided import Budget, ConstraintIndex, GREEDIES, construct_guided
-from random import Random
 
 DEMO = Path(__file__).parents[1] / "web" / "demo.json"
 

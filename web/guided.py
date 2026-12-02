@@ -46,7 +46,6 @@ class ConstraintIndex:
                 positions[slot, room] = bit
             by_slot.append(slots)
             by_position.append(positions)
-        self.by_position = by_position
 
         explicit = set(problem.conflicts)
         sessions = problem.sessions
@@ -74,10 +73,6 @@ class ConstraintIndex:
     def schedule(self, values):
         return tuple(self.domains[i][option] if option is not None else None
                      for i, option in enumerate(values))
-
-    def options_for(self, schedule):
-        return [self.by_position[i][position].bit_length() - 1 if position is not None else None
-                for i, position in enumerate(schedule)]
 
     def propagate(self, masks, i, option):
         remaining = masks.copy()
