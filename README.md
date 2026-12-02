@@ -1,11 +1,12 @@
 # Optimización de horarios escolares mediante búsqueda local
 
-Demo de un colegio ficticio. Asigna 18 sesiones a bloques y salas considerando
-disponibilidad, incompatibilidades y preferencias. Compara la solución
-constructiva, primera mejora y recocido simulado, y permite bloquear una sala
-para revisar qué sesiones se mueven.
+Demo de horarios para dos colegios ficticios, uno de 18 sesiones y uno saturado
+de 36. Asigna talleres a bloques y salas según disponibilidad, incompatibilidades
+y preferencias. Compara el constructivo original, primera mejora, recocido
+simulado y una búsqueda híbrida. Puedes bloquear una sala y ver qué sesiones
+se mueven.
 
-[Probar la demo](https://patriciofigueroa.github.io/optimizador-horarios/) · [Resultados completos](benchmarks/results.md) · [Resultados por instancia](benchmarks/results.csv)
+[Probar la demo](https://patriciofigueroa.github.io/optimizador-horarios/) · [Benchmark de búsqueda](benchmarks/search_results.md) · [Datos por instancia](benchmarks/search_results.csv)
 
 ## Ejecutar
 
@@ -17,7 +18,7 @@ npm run dev
 ```
 
 Abre [http://127.0.0.1:4173](http://127.0.0.1:4173) y pulsa **Bloquear y recalcular**
-con el laboratorio del martes a las 09:20. Recorre los tres métodos y usa **Quitar
+con el laboratorio del martes a las 09:20. Compara los métodos y usa **Quitar
 bloqueo** para volver al horario original. El mismo motor de Python se ejecuta
 dentro de un Web Worker mediante Pyodide. El navegador realiza el cálculo sin una
 API ni una cuenta. [Avisos de Pyodide y CPython](web/licenses/README.txt).
@@ -28,7 +29,7 @@ python -m scripts.case --block 7 Laboratorio
 python -m pip install -r requirements-benchmark.txt
 python -m unittest discover -s tests -v
 npm test
-python -m benchmarks.run --trials 12 --budget 3000
+python -m benchmarks.compare_search --seed-start 100 --trials 24 --budget 3000
 ```
 
 Cada bloque se identifica desde cero y los índices avanzan por día. El bloque 7
@@ -70,23 +71,62 @@ el mínimo número de días coincide con el máximo número de intervalos simult
 Puede obtenerse exactamente en tiempo `O(n log n)` mediante partición de
 intervalos.
 
+### Búsqueda híbrida
+
+1. Construye varios horarios con tres criterios de ordenación. **Dominio
+   mínimo** prioriza la sesión con menos colocaciones disponibles. **Grado**
+   prioriza la que comparte restricciones con más sesiones. **Preferencias**
+   prioriza dominio mínimo y elige el bloque poniendo las horas muertas y
+   preferencias por delante de la cantidad de opciones que deja a otras sesiones,
+   una vez igualados los dominios que quedarían vacíos.
+2. Propaga incompatibilidades por bloque y sala. Un índice de máscaras de bits
+   elimina opciones incompatibles en cada colocación. Si todos los arranques
+   dejan sesiones pendientes, ejecuta retroceso acotado con distintos órdenes.
+3. Libera grupos de sesiones, dando prioridad a las que impiden colocar o
+   mejorar otra sesión, y vuelve a resolver ese subconjunto. Alterna
+   reparaciones pequeñas y grandes. Conserva el mejor horario y poda ramas
+   cuando ni siquiera su costo mínimo de preferencias permitiría mejorarlo.
+
+La búsqueda devuelve la mejor solución obtenida dentro del presupuesto. El
+validador comprueba la factibilidad antes de mostrarla. Un horario parcial
+significa que la búsqueda no encontró una solución completa.
+
 ## Evaluación
 
-Usamos 12 semillas por familia y hasta 3.000 vecinos evaluados por búsqueda.
-Las instancias sintéticas tienen un horario factible conocido. CP-SAT verifica
-el óptimo en instancias pequeñas y en los dos escenarios de la demo.
+Comparamos **once variantes** en cuatro familias de instancias sintéticas.
+La calibración usó semillas 0–11 y la validación reservó semillas 100–123.
+Cada búsqueda tuvo un tope de 3.000 intentos, incluyendo construcciones y
+reinicios. Una evaluación de vecino y una colocación guiada tienen costos
+de cómputo diferentes. El [informe](benchmarks/search_results.md) incluye
+también la latencia de cada método.
 
-| Instancia | Constructivo | Primera mejora | Recocido simulado |
-| --- | ---: | ---: | ---: |
-| Pequeña (12 sesiones) | 12/12 | 12/12 | 12/12 |
-| Mediana (24 sesiones) | 6/12 | 8/12 | 12/12 |
-| Saturada (36 sesiones) | 0/12 | 0/12 | 2/12 |
+| Familia | Recocido original | Cartera de constructivos | Retroceso acotado | Híbrido |
+| --- | ---: | ---: | ---: | ---: |
+| Pequeña (12 sesiones) | 24/24 | 24/24 | 24/24 | 24/24 |
+| Mediana (24 sesiones) | 24/24 | 24/24 | 24/24 | 24/24 |
+| Saturada (36 sesiones) | 3/24 | 5/24 | 24/24 | 24/24 |
+| Mixta (48 sesiones) | 13/24 | 22/24 | 24/24 | 24/24 |
 
-En la demo sin bloqueo, el costo blando bajó de **5 a 4** con primera mejora y
-de **5 a 1** con recocido. El óptimo certificado fue **0**. En la instancia
-mediana con semilla 0, primera mejora terminó con una infracción y recocido
-encontró un horario factible. Las instancias saturadas muestran cuánto depende
-la tasa de éxito del presupuesto y del nivel de congestión.
+En las saturadas, el retroceso encontró los primeros horarios factibles.
+Las reparaciones posteriores redujeron su costo blando medio de **17,71 a
+13,12**. El híbrido igualó los cuatro óptimos saturados certificados por
+CP-SAT. En la familia mixta, redujo el costo blando en los 13 casos que
+también resolvió el recocido original, en **10,62 puntos en promedio**.
+
+El recocido con cuatro reinicios igualó al original en factibilidad saturada
+y perdió casos mixtos. Los constructivos de dominio mínimo y grado mejoraron
+factibilidad en algunos escenarios, aunque dejaron costos altos. Esos
+resultados motivaron combinar arranques, retroceso y reparación.
+
+En calibración se contrastaron varios tamaños de vecindario y una búsqueda
+global al final. Alternar tamaños dio el mejor costo medio mixto entre las
+variantes probadas y empató el mejor costo saturado de esa prueba. Los
+resultados de la versión original siguen en el [benchmark inicial](benchmarks/results.md).
+
+En las primeras doce instancias saturadas reservadas, el híbrido completó
+1/12 con 250 intentos, 9/12 con 750 y 12/12 con 1.500. Esto muestra cuánto
+influye el presupuesto de búsqueda. Se puede repetir con
+`python -m benchmarks.compare_search --seed-start 100 --trials 12 --families saturada --references 0 --budget 750 --output /tmp/horarios-750`.
 
 ## Autoría y antecedente
 
