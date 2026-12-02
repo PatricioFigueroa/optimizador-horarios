@@ -39,11 +39,17 @@ class SchedulingTests(unittest.TestCase):
                         cost(score_schedule(p, (None, (2, "S"))), p.hard_weight))
 
     def test_first_improvement_can_repair_pending_session(self):
-        p = problem([session("a", allowed=[0, 1]), session("b", allowed=[0])])
+        p = problem([session("a", allowed=[0, 1], preferred=[1]), session("b", allowed=[0])])
         initial = ((0, "R"), None)
         answer = optimize(p, initial, "first", 2, 20)
         self.assertEqual(answer.schedule, ((1, "R"), (0, "R")))
         self.assertTrue(answer.export(p)["feasible"])
+
+    def test_annealing_can_cross_neutral_plateau(self):
+        p = problem([session("a", allowed=[0, 1]), session("b", allowed=[0])])
+        initial = ((0, "R"), None)
+        self.assertFalse(optimize(p, initial, "first", 2, 100).export(p)["feasible"])
+        self.assertTrue(optimize(p, initial, "annealing", 2, 100).export(p)["feasible"])
 
     def test_infeasible_blocking_is_reported(self):
         p = problem([session("a", allowed=[0])], blocked=[(0, "R")])

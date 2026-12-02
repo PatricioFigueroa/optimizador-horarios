@@ -128,7 +128,7 @@ def validate_schedule(problem: Problem, schedule: Schedule) -> bool:
     """Verify the hard rules without depending on the numerical objective."""
     if len(schedule) != len(problem.sessions) or any(item is None for item in schedule):
         return False
-    for session, options, assignment in zip(problem.sessions, problem.domains(), schedule):
+    for options, assignment in zip(problem.domains(), schedule):
         if assignment not in options:
             return False
     for i, (slot, room) in enumerate(schedule):
