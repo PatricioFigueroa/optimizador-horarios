@@ -1,0 +1,443 @@
+{
+  "name": "Colegio de ejemplo",
+  "days": [
+    "Lunes",
+    "Martes",
+    "Miércoles",
+    "Jueves",
+    "Viernes"
+  ],
+  "periods": [
+    "08:30",
+    "09:20",
+    "10:30",
+    "11:20",
+    "13:30",
+    "14:20"
+  ],
+  "rooms": [
+    "Laboratorio",
+    "Sala multiuso",
+    "Biblioteca"
+  ],
+  "sessions": [
+    {
+      "id": "r1",
+      "title": "Robótica I",
+      "teacher": "Camila",
+      "group": "7.º A",
+      "rooms": [
+        "Laboratorio"
+      ],
+      "allowed": [
+        1,
+        2,
+        7,
+        8,
+        18,
+        19
+      ],
+      "preferred": [
+        7,
+        18
+      ]
+    },
+    {
+      "id": "r2",
+      "title": "Robótica II",
+      "teacher": "Camila",
+      "group": "7.º B",
+      "rooms": [
+        "Laboratorio"
+      ],
+      "allowed": [
+        0,
+        1,
+        7,
+        8,
+        13,
+        14
+      ],
+      "preferred": [
+        1,
+        13
+      ]
+    },
+    {
+      "id": "r3",
+      "title": "Laboratorio maker",
+      "teacher": "Camila",
+      "group": "8.º A",
+      "rooms": [
+        "Laboratorio"
+      ],
+      "allowed": [
+        1,
+        2,
+        7,
+        8,
+        18,
+        19
+      ],
+      "preferred": [
+        7,
+        19
+      ]
+    },
+    {
+      "id": "q1",
+      "title": "Ciencias I",
+      "teacher": "Tomás",
+      "group": "7.º A",
+      "rooms": [
+        "Laboratorio"
+      ],
+      "allowed": [
+        0,
+        1,
+        7,
+        8,
+        13,
+        14
+      ],
+      "preferred": [
+        0,
+        13
+      ]
+    },
+    {
+      "id": "q2",
+      "title": "Ciencias II",
+      "teacher": "Tomás",
+      "group": "8.º B",
+      "rooms": [
+        "Laboratorio"
+      ],
+      "allowed": [
+        7,
+        8,
+        13,
+        14,
+        18,
+        19
+      ],
+      "preferred": [
+        7,
+        19
+      ]
+    },
+    {
+      "id": "q3",
+      "title": "Exploración científica",
+      "teacher": "Tomás",
+      "group": "8.º A",
+      "rooms": [
+        "Laboratorio"
+      ],
+      "allowed": [
+        8,
+        14,
+        18,
+        19,
+        24
+      ],
+      "preferred": [
+        8,
+        14
+      ]
+    },
+    {
+      "id": "a1",
+      "title": "Artes visuales",
+      "teacher": "Paula",
+      "group": "7.º A",
+      "rooms": [
+        "Sala multiuso"
+      ],
+      "allowed": [
+        1,
+        2,
+        3,
+        14,
+        15,
+        26,
+        27
+      ],
+      "preferred": [
+        2,
+        14
+      ]
+    },
+    {
+      "id": "a2",
+      "title": "Dibujo",
+      "teacher": "Paula",
+      "group": "7.º B",
+      "rooms": [
+        "Sala multiuso",
+        "Biblioteca"
+      ],
+      "allowed": [
+        1,
+        2,
+        3,
+        14,
+        15,
+        26,
+        27
+      ],
+      "preferred": [
+        3,
+        14
+      ]
+    },
+    {
+      "id": "a3",
+      "title": "Teatro",
+      "teacher": "Paula",
+      "group": "8.º A",
+      "rooms": [
+        "Sala multiuso"
+      ],
+      "allowed": [
+        1,
+        2,
+        3,
+        20,
+        21,
+        26,
+        27
+      ],
+      "preferred": [
+        2,
+        20
+      ]
+    },
+    {
+      "id": "l1",
+      "title": "Club de lectura",
+      "teacher": "Diego",
+      "group": "7.º B",
+      "rooms": [
+        "Biblioteca"
+      ],
+      "allowed": [
+        0,
+        1,
+        2,
+        13,
+        14,
+        20,
+        21
+      ],
+      "preferred": [
+        1,
+        13
+      ]
+    },
+    {
+      "id": "l2",
+      "title": "Escritura creativa",
+      "teacher": "Diego",
+      "group": "8.º B",
+      "rooms": [
+        "Biblioteca"
+      ],
+      "allowed": [
+        0,
+        1,
+        2,
+        13,
+        14,
+        20,
+        21
+      ],
+      "preferred": [
+        1,
+        20
+      ]
+    },
+    {
+      "id": "l3",
+      "title": "Debate",
+      "teacher": "Diego",
+      "group": "8.º A",
+      "rooms": [
+        "Sala multiuso",
+        "Biblioteca"
+      ],
+      "allowed": [
+        0,
+        1,
+        2,
+        13,
+        14,
+        20,
+        21
+      ],
+      "preferred": [
+        13,
+        20
+      ]
+    },
+    {
+      "id": "m1",
+      "title": "Música I",
+      "teacher": "Fernanda",
+      "group": "7.º A",
+      "rooms": [
+        "Sala multiuso"
+      ],
+      "allowed": [
+        7,
+        8,
+        9,
+        19,
+        20,
+        21,
+        25,
+        26
+      ],
+      "preferred": [
+        8,
+        20
+      ]
+    },
+    {
+      "id": "m2",
+      "title": "Música II",
+      "teacher": "Fernanda",
+      "group": "8.º B",
+      "rooms": [
+        "Sala multiuso"
+      ],
+      "allowed": [
+        7,
+        8,
+        9,
+        19,
+        20,
+        21,
+        25,
+        26
+      ],
+      "preferred": [
+        8,
+        25
+      ]
+    },
+    {
+      "id": "m3",
+      "title": "Ensamble",
+      "teacher": "Fernanda",
+      "group": "7.º B",
+      "rooms": [
+        "Sala multiuso"
+      ],
+      "allowed": [
+        7,
+        8,
+        9,
+        19,
+        20,
+        21,
+        25,
+        26
+      ],
+      "preferred": [
+        9,
+        19
+      ]
+    },
+    {
+      "id": "e1",
+      "title": "Taller ambiental",
+      "teacher": "Tomás",
+      "group": "7.º B",
+      "rooms": [
+        "Laboratorio",
+        "Sala multiuso"
+      ],
+      "allowed": [
+        0,
+        1,
+        7,
+        8,
+        13,
+        14,
+        24,
+        25
+      ],
+      "preferred": [
+        1,
+        25
+      ]
+    },
+    {
+      "id": "e2",
+      "title": "Radio escolar",
+      "teacher": "Diego",
+      "group": "8.º B",
+      "rooms": [
+        "Sala multiuso",
+        "Biblioteca"
+      ],
+      "allowed": [
+        0,
+        1,
+        2,
+        13,
+        14,
+        19,
+        20,
+        21
+      ],
+      "preferred": [
+        2,
+        20
+      ]
+    },
+    {
+      "id": "e3",
+      "title": "Diseño digital",
+      "teacher": "Camila",
+      "group": "8.º B",
+      "rooms": [
+        "Laboratorio"
+      ],
+      "allowed": [
+        0,
+        1,
+        7,
+        8,
+        18,
+        19,
+        24,
+        25
+      ],
+      "preferred": [
+        1,
+        24
+      ]
+    }
+  ],
+  "conflicts": [
+    [
+      "a2",
+      "m1"
+    ],
+    [
+      "l1",
+      "q1"
+    ],
+    [
+      "r1",
+      "m2"
+    ],
+    [
+      "a3",
+      "l2"
+    ]
+  ],
+  "blocked": []
+}

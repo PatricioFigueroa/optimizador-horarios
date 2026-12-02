@@ -1,0 +1,69 @@
+import json
+from pathlib import Path
+import unittest
+
+from web.engine import Problem, compare, construct, cost, optimize, score_schedule, validate_schedule
+
+
+def session(id_, teacher=None, group=None, room="R", allowed=None, preferred=()):
+    return {"id": id_, "title": id_, "teacher": teacher or id_, "group": group or id_,
+            "rooms": [room], "allowed": [0, 1, 2] if allowed is None else allowed,
+            "preferred": list(preferred)}
+
+
+def problem(sessions, *, conflicts=(), blocked=()):
+    return Problem.from_dict({"days": ["Lunes"], "periods": ["08:30", "09:20", "10:30"],
+                              "rooms": ["R", "S", "T"], "sessions": sessions,
+                              "conflicts": conflicts, "blocked": blocked})
+
+
+class SchedulingTests(unittest.TestCase):
+    def test_checks_every_hard_constraint(self):
+        p = problem([session("a", "P", "G", "R"), session("b", "P", "G", "R"),
+                     session("c", "Q", "H", "S"), session("d")],
+                    conflicts=[("b", "a")], blocked=[(0, "S")])
+        score = score_schedule(p, ((0, "R"), (0, "R"), (0, "S"), None))
+        self.assertEqual((score.pending, score.teacher_clashes, score.group_clashes,
+                          score.room_clashes, score.explicit_clashes, score.unavailable), (1, 1, 1, 1, 1, 1))
+        self.assertFalse(validate_schedule(p, ((0, "R"), (0, "R"), (0, "S"), None)))
+        good = ((0, "R"), (1, "R"), (1, "S"), (2, "R"))
+        self.assertTrue(validate_schedule(p, good))
+        self.assertEqual(score_schedule(p, good).hard, 0)
+
+    def test_hard_priority_and_soft_breakdown(self):
+        p = problem([session("a", "P", "A", "R", preferred=[1]),
+                     session("b", "P", "B", "S", preferred=[2])])
+        score = score_schedule(p, ((0, "R"), (2, "S")))
+        self.assertEqual((score.gaps, score.preferences, score.soft), (1, 1, 3))
+        self.assertLess(cost(score, p.hard_weight),
+                        cost(score_schedule(p, (None, (2, "S"))), p.hard_weight))
+
+    def test_first_improvement_can_repair_pending_session(self):
+        p = problem([session("a", allowed=[0, 1]), session("b", allowed=[0])])
+        initial = ((0, "R"), None)
+        answer = optimize(p, initial, "first", 2, 20)
+        self.assertEqual(answer.schedule, ((1, "R"), (0, "R")))
+        self.assertTrue(answer.export(p)["feasible"])
+
+    def test_infeasible_blocking_is_reported(self):
+        p = problem([session("a", allowed=[0])], blocked=[(0, "R")])
+        result = optimize(p, construct(p, 1), "annealing", 1, 50).export(p)
+        self.assertEqual(result["score"]["pending"], 1)
+        self.assertFalse(result["feasible"])
+        self.assertIsNone(result["first_feasible_ms"])
+
+    def test_seed_and_budget(self):
+        raw = json.loads((Path(__file__).parents[1] / "web/demo.json").read_text())
+        a, b = (compare(raw, 7, 350)["results"] for _ in range(2))
+        for method, result in a.items():
+            with self.subTest(method=method):
+                self.assertEqual(result["schedule"], b[method]["schedule"])
+                self.assertLessEqual(result["evaluations"], 350)
+                self.assertEqual(result["trace"], b[method]["trace"])
+                self.assertEqual(result["trace"][-1]["evaluations"], result["evaluations"])
+                self.assertLessEqual((result["score"]["hard"], result["score"]["soft"]),
+                                     (a["greedy"]["score"]["hard"], a["greedy"]["score"]["soft"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
