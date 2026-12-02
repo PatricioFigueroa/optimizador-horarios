@@ -1,4 +1,5 @@
 """Constructive heuristics with forward checking for school timetables."""
+from collections import defaultdict
 from dataclasses import dataclass
 from random import Random
 from time import perf_counter
@@ -36,33 +37,39 @@ class ConstraintIndex:
         self.problem = problem
         self.domains = problem.domains()
         self.full = tuple((1 << len(domain)) - 1 for domain in self.domains)
-        by_slot, by_position = [], []
-        for domain in self.domains:
+        by_slot = []
+        occupants = defaultdict(dict)
+        for i, domain in enumerate(self.domains):
             slots = {}
-            positions = {}
-            for option, (slot, room) in enumerate(domain):
+            for option, position in enumerate(domain):
                 bit = 1 << option
-                slots[slot] = slots.get(slot, 0) | bit
-                positions[slot, room] = bit
+                slots[position[0]] = slots.get(position[0], 0) | bit
+                occupants[position][i] = bit
             by_slot.append(slots)
-            by_position.append(positions)
 
-        explicit = set(problem.conflicts)
         sessions = problem.sessions
-        self.concurrent = tuple(frozenset(
-            j for j, other in enumerate(sessions)
-            if i != j and (session.teacher == other.teacher or session.group == other.group
-                           or (min(i, j), max(i, j)) in explicit)
-        ) for i, session in enumerate(sessions))
-        self.same_teacher = tuple(tuple(
-            j for j in self.concurrent[i] if sessions[j].teacher == session.teacher
-        ) for i, session in enumerate(sessions))
-        self.blocked_by = tuple(tuple(
-            tuple((j, forbidden) for j in range(len(sessions)) if i != j and (forbidden := (
-                by_slot[j].get(slot, 0) if j in self.concurrent[i]
-                else by_position[j].get((slot, room), 0))))
-            for slot, room in domain
-        ) for i, domain in enumerate(self.domains))
+        teachers, groups, explicit = defaultdict(set), defaultdict(set), defaultdict(set)
+        for i, session in enumerate(sessions):
+            teachers[session.teacher].add(i)
+            groups[session.group].add(i)
+        for left, right in problem.conflicts:
+            explicit[left].add(right)
+            explicit[right].add(left)
+
+        self.concurrent = tuple(frozenset((teachers[s.teacher] | groups[s.group] | explicit[i]) - {i})
+                                for i, s in enumerate(sessions))
+        self.same_teacher = tuple(tuple(sorted(teachers[s.teacher] - {i})) for i, s in enumerate(sessions))
+
+        def restrictions(i, position):
+            forbidden = occupants[position].copy()
+            del forbidden[i]
+            for j in self.concurrent[i]:
+                if mask := by_slot[j].get(position[0]):
+                    forbidden[j] = mask
+            return tuple(sorted(forbidden.items()))
+
+        self.blocked_by = tuple(tuple(restrictions(i, position) for position in domain)
+                                for i, domain in enumerate(self.domains))
         self.degree = tuple(len({j for restrictions in options for j, _ in restrictions})
                             for options in self.blocked_by)
         self.pref = tuple(tuple(
