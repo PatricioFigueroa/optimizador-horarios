@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compara primera mejora y recocido simulado en un problema de horarios escolares.">
+  <title>Optimizador de horarios escolares</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a href="./" class="brand" aria-label="Inicio del optimizador">
+        <span class="brand-icon" aria-hidden="true">▦</span><span>Horario escolar</span>
+      </a>
+      <a class="about-link" href="#metodo">Cómo funciona <span aria-hidden="true">↘</span></a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <h1 id="title">Optimizador de<br class="desktop-break"> horarios escolares</h1>
+        <p>Compara tres métodos para asignar talleres a bloques y salas. Prueba qué pasa cuando un espacio deja de estar disponible.</p>
+      </div>
+      <div class="scenario-summary" aria-label="Escenario">
+        <strong id="scenario-name">Colegio de ejemplo</strong>
+        <span id="scenario-summary">Talleres · salas · docentes</span>
+      </div>
+    </section>
+
+    <div id="fatal" class="message error" hidden>
+      <span id="error-message" role="alert"></span>
+      <button id="retry" type="button" class="plain">Volver a intentar</button>
+    </div>
+    <div class="workspace">
+      <aside class="controls">
+        <section class="card block-card" aria-labelledby="block-title">
+          <h2 id="block-title">Disponibilidad de salas</h2>
+          <p>Bloquea un espacio y recalcula el horario.</p>
+          <form id="block-form">
+            <label>Sala<select id="room" name="room"></select></label>
+            <label>Bloque<select id="period" name="period"></select></label>
+            <button id="apply" type="submit" class="primary" disabled>Bloquear y recalcular</button>
+          </form>
+          <div id="active-block" class="active-block" hidden></div>
+          <button id="reset" type="button" class="plain" hidden>Quitar bloqueo</button>
+        </section>
+
+        <section class="card methods-card" aria-labelledby="method-title">
+          <h2 id="method-title">Comparar métodos</h2>
+          <div id="methods" class="methods" role="group" aria-label="Método a mostrar">
+            <button data-method="greedy" type="button" aria-pressed="false">
+              <span><strong>Constructivo</strong><small>Horario inicial</small></span><span class="method-result"></span>
+            </button>
+            <button data-method="first" type="button" aria-pressed="false">
+              <span><strong>Primera mejora</strong><small>Búsqueda local</small></span><span class="method-result"></span>
+            </button>
+            <button data-method="annealing" type="button" aria-pressed="true">
+              <span><strong>Recocido simulado</strong><small>Simulated annealing</small></span><span class="method-result"></span>
+            </button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="card schedule-card" aria-labelledby="schedule-title">
+        <div class="schedule-head">
+          <div>
+            <h2 id="schedule-title">Horario semanal</h2>
+            <p id="schedule-method">Recocido simulado</p>
+          </div>
+          <span id="status" class="status" role="status">Cargando motor…</span>
+        </div>
+        <div class="summary" id="summary" aria-label="Métricas del horario">
+          <div><span>Costo de preferencias</span><strong id="metric-cost">—</strong><small>Menor es mejor</small></div>
+          <div><span>Horas muertas</span><strong id="metric-gaps">—</strong><small>Bloques libres entre clases</small></div>
+          <div><span>Fuera de preferencia</span><strong id="metric-preferences">—</strong><small>Sesiones asignadas</small></div>
+        </div>
+        <div class="schedule-tools">
+          <label class="day-label">Día<select id="day-view"></select></label>
+          <span class="move-legend"><i></i><span id="move-label">Movida respecto al horario inicial</span></span>
+        </div>
+        <div id="calendar" class="calendar" aria-busy="true"></div>
+        <div id="pending" class="message warning" hidden></div>
+      </section>
+    </div>
+
+    <section id="metodo" class="card explanation" aria-labelledby="explanation-title">
+      <div>
+        <h2 id="explanation-title">Cómo se compara</h2>
+        <p>Las dos búsquedas parten del mismo horario. Primero intentan ubicar todas las sesiones sin topes. Luego reducen las horas muertas y los bloques poco convenientes.</p>
+      </div>
+      <div id="comparison-detail">
+        <p id="method-detail"></p>
+        <p id="execution-detail"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">Trabajo original de Patricio Figueroa y Gabriel Sanzana.</footer>
+</body>
+</html>

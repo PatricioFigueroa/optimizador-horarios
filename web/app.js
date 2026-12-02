@@ -1,0 +1,241 @@
+const $ = (id) => document.getElementById(id);
+const methodButtons = [...document.querySelectorAll('[data-method]')];
+const methods = {
+  greedy: { title: 'Constructivo', detail: 'Asigna las sesiones en orden aleatorio. Elige la mejor ubicación disponible para cada una.' },
+  first: { title: 'Primera mejora', detail: 'Acepta el primer vecino que reduce el costo y repite hasta agotar las mejoras o el presupuesto.' },
+  annealing: { title: 'Recocido simulado', detail: 'Puede aceptar un costo mayor al comienzo para explorar otras asignaciones. Conserva el mejor horario que encuentra.' },
+};
+const seed = 7;
+const budget = 3000;
+const narrowScreen = matchMedia('(max-width: 700px)');
+const number = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
+let scenario, report, original, activeBlock, worker, requestedBlock;
+let selectedMethod = 'annealing';
+let busy = true;
+let requestId = 0;
+
+function node(tag, cls, value) {
+  const element = document.createElement(tag);
+  if (cls) element.className = cls;
+  if (value !== undefined) element.textContent = value;
+  return element;
+}
+
+function option(value, text) {
+  const element = node('option', '', text);
+  element.value = value;
+  return element;
+}
+
+function locationLabel(slot) {
+  const periods = scenario.periods.length;
+  return scenario.days[Math.floor(slot / periods)] + ' · ' + scenario.periods[slot % periods];
+}
+
+function setBusy(value) {
+  busy = value;
+  $('apply').disabled = value || !report;
+  $('reset').disabled = value;
+  $('calendar').setAttribute('aria-busy', String(value));
+  if (value) {
+    $('status').className = 'status';
+    $('status').textContent = report ? 'Recalculando…' : 'Cargando motor…';
+  }
+}
+
+function showError(message) {
+  setBusy(false);
+  if (report) render();
+  else $('status').textContent = 'Motor sin iniciar';
+  $('error-message').textContent = message;
+  $('fatal').hidden = false;
+}
+
+function startWorker() {
+  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = ({ data }) => {
+    if (data.id !== requestId) return;
+    if (data.error) {
+      worker.terminate();
+      worker = null;
+      showError(data.error);
+      return;
+    }
+    report = data.report;
+    activeBlock = requestedBlock;
+    renderBlock();
+    if (!activeBlock) original = report;
+    setBusy(false);
+    render();
+  };
+  worker.onerror = () => {
+    worker.terminate();
+    worker = null;
+    showError('No fue posible cargar el motor. Vuelve a intentar el cálculo.');
+  };
+}
+
+function renderBlock() {
+  $('active-block').hidden = !activeBlock;
+  $('reset').hidden = !activeBlock;
+  if (activeBlock) {
+    $('active-block').textContent = activeBlock[1] + ' · ' + locationLabel(activeBlock[0]);
+    $('day-view').value = String(Math.floor(activeBlock[0] / scenario.periods.length));
+  }
+}
+
+function run(block) {
+  if (!worker) startWorker();
+  requestedBlock = block;
+  $('fatal').hidden = true;
+  setBusy(true);
+  worker.postMessage({ id: ++requestId, scenario: {
+    ...scenario, blocked: block ? [...scenario.blocked, block] : scenario.blocked,
+  }, seed, budget });
+}
+
+function render() {
+  if (!report) return;
+  const result = report.results[selectedMethod];
+  const baseline = activeBlock && original
+    ? original.results[selectedMethod].schedule : report.results.greedy.schedule;
+  const { score, schedule, feasible } = result;
+  for (const button of methodButtons) {
+    const method = button.dataset.method;
+    const row = report.results[method];
+    const label = button.querySelector('.method-result');
+    label.textContent = row.feasible ? 'Costo ' + row.score.soft : row.score.hard + ' infrac.';
+    label.classList.toggle('is-warning', !row.feasible);
+    button.setAttribute('aria-pressed', String(method === selectedMethod));
+  }
+  $('schedule-method').textContent = methods[selectedMethod].title;
+  if (!busy) {
+    $('status').className = 'status ' + (feasible ? 'success' : 'warn');
+    $('status').textContent = feasible ? 'Horario factible' : 'Sin horario factible encontrado';
+  }
+  $('metric-cost').textContent = number.format(score.soft);
+  $('metric-gaps').textContent = number.format(score.gaps);
+  $('metric-preferences').textContent = number.format(score.preferences);
+  $('move-label').textContent = activeBlock
+    ? 'Cambio respecto al horario sin bloqueo' : 'Cambio respecto al horario inicial';
+
+  const pending = scenario.sessions.filter((_, i) => schedule[i] === null).map((session) => session.title);
+  const pendingBox = $('pending');
+  pendingBox.hidden = feasible;
+  pendingBox.replaceChildren();
+  if (!feasible) {
+    const breakdown = [
+      [score.teacher_clashes, 'topes de docente'], [score.group_clashes, 'topes de curso'],
+      [score.room_clashes, 'topes de sala'], [score.explicit_clashes, 'incompatibilidades'],
+      [score.unavailable, 'asignaciones no disponibles'],
+    ].filter(([count]) => count);
+    pendingBox.append(node('strong', '', score.hard + ' infracciones'));
+    if (pending.length) pendingBox.append(node('span', '', 'Sin asignar: ' + pending.join(', ')));
+    if (breakdown.length) {
+      pendingBox.append(node('span', '', breakdown.map(([count, text]) => count + ' ' + text).join(' · ')));
+    }
+  }
+  $('method-detail').textContent = methods[selectedMethod].detail;
+  const changes = schedule.filter((position, i) => !samePosition(position, baseline[i])).length;
+  $('execution-detail').textContent = number.format(result.evaluations) + ' vecinos evaluados · ' +
+    number.format(result.total_ms) + ' ms · Semilla ' + seed +
+    (changes ? ' · ' + changes + (changes === 1 ? ' sesión cambió' : ' sesiones cambiaron') : '');
+  renderCalendar(schedule, baseline);
+}
+
+function samePosition(a, b) {
+  return a === b || (a !== null && b !== null && a[0] === b[0] && a[1] === b[1]);
+}
+
+function renderCalendar(schedule, baseline) {
+  const roomStyles = new Map(scenario.rooms.map((room, i) => [room, 'room-' + (i % 3)]));
+  const bySlot = new Map();
+  const periodCount = scenario.periods.length;
+  schedule.forEach((position, i) => {
+    if (!position) return;
+    const list = bySlot.get(position[0]) || [];
+    list.push({ ...scenario.sessions[i], room: position[1], moved: !samePosition(position, baseline[i]) });
+    bySlot.set(position[0], list);
+  });
+
+  const visibleDays = narrowScreen.matches ? [Number($('day-view').value)] : scenario.days.map((_, i) => i);
+  const table = node('table', 'week');
+  const head = node('thead');
+  const header = node('tr');
+  const timeTitle = node('th', 'time-column', 'Bloque');
+  timeTitle.scope = 'col';
+  header.append(timeTitle);
+  for (const day of visibleDays) {
+    const label = node('th', '', scenario.days[day]);
+    label.scope = 'col';
+    header.append(label);
+  }
+  head.append(header);
+  table.append(head);
+
+  const body = node('tbody');
+  for (const [period, time] of scenario.periods.entries()) {
+    const row = node('tr');
+    const timeCell = node('th', 'time-column', time);
+    timeCell.scope = 'row';
+    row.append(timeCell);
+    for (const day of visibleDays) {
+      const slot = day * periodCount + period;
+      const cell = node('td');
+      if (activeBlock?.[0] === slot) cell.append(node('span', 'closure', activeBlock[1] + ' no disponible'));
+      for (const item of bySlot.get(slot) || []) {
+        const session = node('div', 'session ' + roomStyles.get(item.room));
+        session.classList.toggle('moved', item.moved);
+        session.append(node('strong', '', item.title), node('span', '', item.group + ' · ' + item.teacher),
+          node('small', '', item.room));
+        if (item.moved) session.append(node('span', 'sr-only', 'Sesión movida'));
+        cell.append(session);
+      }
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  table.append(body);
+  $('calendar').replaceChildren(table);
+}
+
+methodButtons.forEach((button) => button.addEventListener('click', () => {
+  selectedMethod = button.dataset.method;
+  render();
+}));
+$('day-view').addEventListener('change', render);
+narrowScreen.addEventListener('change', render);
+$('block-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!busy && scenario) run([Number($('period').value), $('room').value]);
+});
+$('reset').addEventListener('click', () => {
+  if (!busy) run(null);
+});
+
+$('retry').addEventListener('click', () => {
+  if (scenario) run(requestedBlock);
+  else start();
+});
+
+async function start() {
+  setBusy(true);
+  $('fatal').hidden = true;
+  try {
+    const response = await fetch(new URL('./demo.json', import.meta.url));
+    if (!response.ok) throw new Error('No se pudo cargar el colegio de ejemplo.');
+    scenario = await response.json();
+    $('scenario-name').textContent = scenario.name;
+    $('scenario-summary').textContent = scenario.sessions.length + ' sesiones · ' +
+      scenario.rooms.length + ' salas · ' + new Set(scenario.sessions.map((s) => s.teacher)).size + ' docentes';
+    $('room').append(...scenario.rooms.map((room) => option(room, room)));
+    const totalSlots = scenario.days.length * scenario.periods.length;
+    for (let slot = 0; slot < totalSlots; slot++) $('period').append(option(slot, locationLabel(slot)));
+    $('period').value = String(scenario.periods.length + 1);
+    $('day-view').append(...scenario.days.map((day, i) => option(i, day)));
+    run(null);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+start();
