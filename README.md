@@ -20,13 +20,14 @@ Abre [http://127.0.0.1:4173](http://127.0.0.1:4173) y pulsa **Bloquear y recalcu
 con el laboratorio del martes a las 09:20. Recorre los tres métodos y usa **Quitar
 bloqueo** para volver al horario original. El mismo motor de Python se ejecuta
 dentro de un Web Worker mediante Pyodide. El navegador realiza el cálculo sin una
-API ni una cuenta.
+API ni una cuenta. [Avisos de Pyodide y CPython](web/licenses/README.txt).
 
 ```sh
 python -m scripts.case
 python -m scripts.case --block 7 Laboratorio
 python -m pip install -r requirements-benchmark.txt
 python -m unittest discover -s tests -v
+npm test
 python -m benchmarks.run --trials 12 --budget 3000
 ```
 
@@ -66,7 +67,7 @@ NP-completa y optimizar su costo es NP-hard.
 
 En el caso histórico de intervalos fijos donde el único conflicto es el solapamiento,
 el mínimo número de días coincide con el máximo número de intervalos simultáneos.
-Puede obtenerse exactamente en tiempo (O(n \,\log n)) mediante partición de
+Puede obtenerse exactamente en tiempo `O(n log n)` mediante partición de
 intervalos.
 
 ## Evaluación

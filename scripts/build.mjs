@@ -7,7 +7,7 @@ cpSync('web', 'dist', {
 });
 mkdirSync('dist/runtime');
 for (const name of [
-  'pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json',
+  'pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json', 'package.json',
 ]) {
   cpSync('node_modules/pyodide/' + name, 'dist/runtime/' + name);
 }

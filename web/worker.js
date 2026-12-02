@@ -2,7 +2,7 @@ import { loadPyodide } from './runtime/pyodide.mjs';
 
 async function initialize() {
   const [runtime, engine] = await Promise.all([
-    loadPyodide({ indexURL: new URL('./runtime/', import.meta.url).href }),
+    loadPyodide(),
     fetch(new URL('./engine.py', import.meta.url)),
   ]);
   if (!engine.ok) throw new Error('No fue posible abrir el motor de horarios.');
