@@ -12,6 +12,8 @@ se mueven.
 
 Requiere Python 3.12 y Node.js 24 para el entorno de desarrollo.
 
+### Demo web
+
 ```sh
 npm ci
 npm run dev
@@ -23,17 +25,33 @@ bloqueo** para volver al horario original. El mismo motor de Python se ejecuta
 dentro de un Web Worker mediante Pyodide. El navegador realiza el cálculo sin una
 API ni una cuenta. [Avisos de Pyodide y CPython](web/licenses/README.txt).
 
+### Caso por consola
+
+No requiere `ortools`: solo usa el motor de `web/engine.py`.
+
 ```sh
 python -m scripts.case
 python -m scripts.case --block 7 Laboratorio
-python -m pip install -r requirements-benchmark.txt
-python -m unittest discover -s tests -v
-npm test
-python -m benchmarks.compare_search --seed-start 100 --trials 24 --budget 3000
 ```
 
 Cada bloque se identifica desde cero y los índices avanzan por día. El bloque 7
 corresponde al segundo bloque del martes en el escenario de ejemplo.
+
+### Pruebas
+
+Usa Python 3.12, como la integración continua.
+
+```sh
+python -m pip install -r requirements-benchmark.txt
+python -m unittest discover -s tests -v
+npm test
+```
+
+### Benchmark
+
+```sh
+python -m benchmarks.compare_search --seed-start 100 --trials 24 --budget 3000
+```
 
 ## Modelo de optimización
 

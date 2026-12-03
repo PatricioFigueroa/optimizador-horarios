@@ -58,6 +58,26 @@ class SchedulingTests(unittest.TestCase):
         self.assertFalse(result["feasible"])
         self.assertIsNone(result["first_feasible_ms"])
 
+    def test_empty_instance_is_rejected(self):
+        with self.assertRaises(ValueError):
+            problem([])
+
+    def test_all_rooms_blocked_leaves_sessions_pending(self):
+        p = problem([session("a"), session("b", room="S")],
+                    blocked=[(slot, room) for slot in range(3) for room in "RST"])
+        schedule = construct(p, 1)
+        self.assertEqual(schedule, (None, None))
+        for method in ("first", "annealing"):
+            with self.subTest(method=method):
+                result = optimize(p, schedule, method, 1, 50).export(p)
+                self.assertEqual(result["score"]["pending"], 2)
+                self.assertFalse(result["feasible"])
+
+    def test_validator_rejects_unassigned_sessions(self):
+        p = problem([session("a"), session("b")])
+        self.assertFalse(validate_schedule(p, ((0, "R"), None)))
+        self.assertTrue(validate_schedule(p, ((0, "R"), (1, "R"))))
+
     def test_seed_and_budget(self):
         raw = json.loads((Path(__file__).parents[1] / "web/demo.json").read_text())
         a, b = (compare(raw, 7, 350)["results"] for _ in range(2))
