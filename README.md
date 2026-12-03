@@ -149,3 +149,7 @@ para el recocido del notebook, donde un valor mayor es mejor. El generador
 de vecinos de ese recocido solo devolvía mejoras, por lo que la aceptación
 probabilística de movimientos peores no tenía efecto. La implementación de este
 repositorio sí permite esos movimientos.
+
+## Licencia
+
+El código está bajo licencia [MIT](LICENSE). Pyodide y CPython conservan sus propias licencias, listadas en [web/licenses](web/licenses/README.txt).
