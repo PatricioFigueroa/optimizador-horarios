@@ -24,11 +24,16 @@ self.onmessage = async ({ data }) => {
 import json
 from web.engine import compare
 request = json.loads(request_json)
-json.dumps(compare(request["scenario"], request["seed"], request["budget"]))
+try:
+    report = compare(request["scenario"], request["seed"], request["budget"])
+except ValueError as error:
+    response = {"error": str(error), "validation": True}
+else:
+    response = {"report": report}
+json.dumps(response)
 `);
-    self.postMessage({ id: data.id, report: JSON.parse(serialized) });
-  } catch (error) {
-    console.error(error);
+    self.postMessage({ id: data.id, ...JSON.parse(serialized) });
+  } catch {
     self.postMessage({ id: data.id, error: 'No se pudo ejecutar el motor. Intenta recalcular.' });
   }
 };

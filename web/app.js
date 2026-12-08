@@ -10,7 +10,7 @@ const seed = 7;
 const budget = 3000;
 const narrowScreen = matchMedia('(max-width: 700px)');
 const number = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 1 });
-let scenario, scenarios, report, original, activeBlock, worker, requestedBlock;
+let scenario, scenarios, report, original, activeBlock, worker, requestedBlock, pendingImport;
 let selectedMethod = 'hybrid';
 let busy = true;
 let requestId = 0;
@@ -38,6 +38,8 @@ function setBusy(value) {
   $('apply').disabled = value || !report;
   $('reset').disabled = value;
   $('scenario').disabled = value || !scenarios;
+  $('scenario-file').disabled = value || !scenarios;
+  $('export').disabled = value || !report;
   $('calendar').setAttribute('aria-busy', String(value));
   if (value) {
     $('status').className = 'status';
@@ -45,11 +47,12 @@ function setBusy(value) {
   }
 }
 
-function showError(message) {
+function showError(message, retry = true) {
   setBusy(false);
   if (report) render();
   else $('status').textContent = 'Motor sin iniciar';
   $('error-message').textContent = message;
+  $('retry').hidden = !retry;
   $('fatal').hidden = false;
 }
 
@@ -58,10 +61,27 @@ function startWorker() {
   worker.onmessage = ({ data }) => {
     if (data.id !== requestId) return;
     if (data.error) {
-      worker.terminate();
-      worker = null;
-      showError(data.error);
+      if (!data.validation) {
+        worker.terminate();
+        worker = null;
+      }
+      const wasImporting = Boolean(pendingImport);
+      pendingImport = null;
+      showError(data.error, !wasImporting);
       return;
+    }
+    if (pendingImport) {
+      scenario = pendingImport;
+      pendingImport = null;
+      scenarios.custom = scenario;
+      let customOption = [...$('scenario').options].find((item) => item.value === 'custom');
+      if (!customOption) {
+        customOption = option('custom', scenario.name || 'Escenario importado');
+        $('scenario').append(customOption);
+      } else customOption.textContent = scenario.name || 'Escenario importado';
+      $('scenario').value = 'custom';
+      activeBlock = requestedBlock = null;
+      configureScenario();
     }
     report = data.report;
     activeBlock = requestedBlock;
@@ -73,6 +93,7 @@ function startWorker() {
   worker.onerror = () => {
     worker.terminate();
     worker = null;
+    pendingImport = null;
     showError('No fue posible cargar el motor. Vuelve a intentar el cálculo.');
   };
 }
@@ -87,13 +108,16 @@ function renderBlock() {
 }
 
 function run(block) {
-  if (!worker) startWorker();
   requestedBlock = block;
+  submitScenario(scenario, block);
+}
+
+function submitScenario(source, block) {
+  if (!worker) startWorker();
   $('fatal').hidden = true;
   setBusy(true);
-  worker.postMessage({ id: ++requestId, scenario: {
-    ...scenario, blocked: block ? [...scenario.blocked, block] : scenario.blocked,
-  }, seed, budget });
+  const input = block ? { ...source, blocked: [...(source.blocked ?? []), block] } : source;
+  worker.postMessage({ id: ++requestId, scenario: input, seed, budget });
 }
 
 function render() {
@@ -225,9 +249,65 @@ $('scenario').addEventListener('change', () => {
   openScenario($('scenario').value);
 });
 
+$('scenario-file').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file || busy) return;
+  setBusy(true);
+  try {
+    const data = JSON.parse(await file.text());
+    const imported = data && !Object.hasOwn(data, 'sessions') ? data.scenario : data;
+    if (!imported || Array.isArray(imported) || typeof imported !== 'object') {
+      throw new Error('El archivo debe contener un objeto de escenario en formato JSON.');
+    }
+    if (Object.hasOwn(imported, 'name') && typeof imported.name !== 'string') {
+      throw new Error('El nombre del escenario debe ser texto.');
+    }
+    pendingImport = imported;
+    submitScenario(imported, null);
+  } catch (error) {
+    pendingImport = null;
+    showError(error instanceof SyntaxError ? 'El archivo no contiene JSON válido.' : error.message, false);
+  }
+});
+
+$('export').addEventListener('click', () => {
+  if (!report || !scenario || busy) return;
+  const result = report.results[selectedMethod];
+  const schedule = result.schedule.map((position, i) => ({
+    session_id: scenario.sessions[i].id,
+    title: scenario.sessions[i].title,
+    day: position ? scenario.days[Math.floor(position[0] / scenario.periods.length)] : null,
+    period: position ? scenario.periods[position[0] % scenario.periods.length] : null,
+    block: position?.[0] ?? null,
+    room: position?.[1] ?? null,
+  }));
+  const contents = JSON.stringify({
+    scenario: { ...scenario, blocked: activeBlock ? [...(scenario.blocked || []), activeBlock] : (scenario.blocked || []) },
+    method: selectedMethod,
+    feasible: result.feasible,
+    score: result.score,
+    schedule,
+  }, null, 2);
+  const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+  const link = node('a');
+  link.href = url;
+  link.download = (scenario.name || 'horario').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '') + '-solucion.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
 function openScenario(key) {
   scenario = scenarios[key];
   report = original = activeBlock = null;
+  configureScenario();
+  run(null);
+}
+
+function configureScenario() {
   renderBlock();
   $('calendar').replaceChildren();
   $('pending').hidden = true;
@@ -240,9 +320,8 @@ function openScenario(key) {
   $('room').replaceChildren(...scenario.rooms.map((room) => option(room, room)));
   const totalSlots = scenario.days.length * scenario.periods.length;
   $('period').replaceChildren(...Array.from({ length: totalSlots }, (_, slot) => option(slot, locationLabel(slot))));
-  $('period').value = String(scenario.periods.length + 1);
+  $('period').value = String(Math.min(totalSlots - 1, scenario.periods.length + 1));
   $('day-view').replaceChildren(...scenario.days.map((day, i) => option(i, day)));
-  run(null);
 }
 
 async function loadScenario(file) {

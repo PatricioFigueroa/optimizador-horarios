@@ -15,6 +15,8 @@ const index = new URL('../dist/index.html', import.meta.url);
 const html = await readFile(index, 'utf8');
 const script = html.match(/src="(\.\/assets\/[0-9a-f]{16}\/app\.js)"/)?.[1];
 assert.ok(script, 'El HTML debe apuntar a los archivos de una versión identificada.');
+assert.match(html, /id="scenario-file"[^>]*type="file"/);
+assert.match(html, /<button id="export"[^>]*>Descargar solución JSON<\/button>/);
 const release = new URL('./', new URL(script, index));
 assert.ok(html.includes(script.replace('app.js', 'styles.css')));
 await import(new URL('worker.js', release).href);
@@ -60,3 +62,15 @@ assert.ok(!partial.schedule.some((position) =>
   position?.[0] === saturatedBlock[0] && position[1] === saturatedBlock[1]
 ));
 console.log('Con capacidad insuficiente, el motor distingue un horario parcial.');
+
+const invalid = structuredClone(scenario);
+invalid.sessions[0].allowed = [true];
+await self.onmessage({ data: { id: 5, scenario: invalid, seed: 7, budget: 3000 } });
+assert.equal(packet.id, 5);
+assert.match(packet.error, /allowed debe contener índices enteros de bloques desde cero/);
+const unnamed = structuredClone(scenario);
+delete unnamed.name;
+await self.onmessage({ data: { id: 6, scenario: unnamed, seed: 7, budget: 3000 } });
+assert.equal(packet.id, 6);
+assert.ok(packet.report, packet.error);
+console.log('El worker explica datos inválidos y sigue disponible para un escenario válido.');

@@ -25,6 +25,19 @@ bloqueo** para volver al horario original. El mismo motor de Python se ejecuta
 dentro de un Web Worker mediante Pyodide. El navegador realiza el cálculo sin una
 API ni una cuenta. [Avisos de Pyodide y CPython](web/licenses/README.txt).
 
+Para probar datos propios, copia el [escenario de ejemplo](web/demo.json) y
+cárgalo con **Importar escenario JSON**. El archivo contiene `days`, `periods`,
+`rooms` y `sessions`. Cada sesión requiere `id`, `title`, `teacher`, `group` y
+`rooms`. Si omites `allowed`, se permiten todos los bloques. `preferred` indica
+los bloques preferidos dentro de esa disponibilidad. En `conflicts` puedes
+incluir pares de identificadores de sesión. En `blocked`, pares de índice de
+bloque y sala. Los índices parten en cero y avanzan por día.
+
+**Descargar solución JSON** guarda el escenario usado, el método, el costo,
+la factibilidad y la asignación de cada sesión. Las sesiones pendientes quedan
+identificadas en el mismo archivo. Puedes volver a cargar ese archivo para
+reutilizar su escenario y sus bloqueos.
+
 ### Caso por consola
 
 No requiere `ortools`: solo usa el motor de `web/engine.py`.
@@ -36,6 +49,35 @@ python -m scripts.case --block 7 Laboratorio
 
 Cada bloque se identifica desde cero y los índices avanzan por día. El bloque 7
 corresponde al segundo bloque del martes en el escenario de ejemplo.
+
+### Replanificar con el mínimo de cambios
+
+Si una sala deja de estar disponible después de publicar un horario, CP-SAT
+puede buscar un horario completo que mueva la menor cantidad de sesiones.
+Entre las soluciones con igual cantidad de cambios, minimiza las horas muertas
+y las preferencias incumplidas.
+
+```sh
+python -m pip install -r requirements-benchmark.txt
+python -m scripts.case --block 7 Laboratorio --preserve-existing
+```
+
+Por defecto parte del horario híbrido anterior al bloqueo. Para usar una
+solución descargada desde la demo, agrega `--baseline horario-solucion.json`
+y pasa como primer argumento el archivo de escenario original. Se considera
+un cambio si varía el bloque o la sala de una sesión previamente asignada.
+Completar una sesión pendiente no es un cambio. `OPTIMAL` certifica el mínimo
+dentro de estas reglas. `FEASIBLE` indica que CP-SAT encontró una solución sin
+certificarlo. `INFEASIBLE` certifica que no existe un horario completo y
+`UNKNOWN` indica que el solver no pudo resolverlo dentro del límite.
+
+Para repetir la evaluación de cierres, ejecuta `python -m benchmarks.replan`.
+En el colegio de ejemplo, cerrar por separado las 18 combinaciones ocupadas de
+bloque y sala produjo horarios completos en ambos métodos. Recalcular con el
+híbrido movió en promedio 4,39 sesiones y obtuvo un costo blando medio de 0,44.
+CP-SAT certificó que bastaba mover una sesión por caso, con costo medio de 0,61.
+En el colegio saturado, los 36 cierres dejaron capacidad insuficiente para un
+horario completo. La prueba usa dos escenarios ficticios y un cierre a la vez.
 
 ### Pruebas
 

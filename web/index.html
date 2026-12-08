@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Compara primera mejora y recocido simulado en un problema de horarios escolares.">
+  <meta name="description" content="Compara cuatro métodos para optimizar horarios escolares y prueba el efecto de bloquear salas.">
   <title>Optimizador de horarios escolares</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
@@ -29,6 +29,8 @@
           <option value="demo">Colegio de ejemplo</option>
           <option value="saturated">Colegio saturado</option>
         </select></label>
+        <label>Importar escenario JSON<input id="scenario-file" type="file" accept="application/json,.json" disabled></label>
+        <button id="export" type="button" class="plain" disabled>Descargar solución JSON</button>
         <span id="scenario-summary">Talleres · salas · docentes</span>
       </div>
     </section>
