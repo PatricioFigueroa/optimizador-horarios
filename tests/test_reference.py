@@ -53,6 +53,17 @@ class ExactReferenceTests(unittest.TestCase):
         result = exact_solution(p, baseline=((0, "R0"), None, (1, "R2")))
         self.assertEqual((result["status"], result["moved"]), ("INFEASIBLE", None))
 
+    def test_partial_replan_minimizes_pending_before_movement(self):
+        p = graph_problem(3, 2)
+        result = exact_solution(p, baseline=((0, "R0"), None, None), allow_partial=True)
+        self.assertEqual((result["status"], result["pending"], result["moved"]), ("OPTIMAL", 1, 0))
+        self.assertEqual(result["schedule"][0], (0, "R0"))
+
+    def test_partial_replan_fills_every_session_when_possible(self):
+        p = graph_problem(3, 3)
+        result = exact_solution(p, baseline=((0, "R0"), None, None), allow_partial=True)
+        self.assertEqual((result["status"], result["pending"], result["moved"]), ("OPTIMAL", 0, 0))
+
     def test_baseline_file_matches_sessions_by_id(self):
         p = graph_problem(2, 2)
         with TemporaryDirectory() as directory:

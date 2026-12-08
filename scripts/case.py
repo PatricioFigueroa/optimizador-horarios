@@ -28,8 +28,7 @@ def read_baseline(path, problem):
             raise ValueError(f"Bloque o sala inválidos en la asignación de referencia {sid}.")
     if assignments.keys() != {session.id for session in problem.sessions}:
         raise ValueError("Las sesiones del horario de referencia deben coincidir con las del escenario.")
-    schedule = tuple(assignments[session.id] for session in problem.sessions)
-    return schedule
+    return tuple(assignments[session.id] for session in problem.sessions)
 
 
 def main():
@@ -42,6 +41,8 @@ def main():
                         help="Con CP-SAT, minimiza los cambios al horario previo al bloqueo.")
     parser.add_argument("--baseline", type=Path,
                         help="Solución JSON exportada por la demo. Si se omite, calcula el horario híbrido previo.")
+    parser.add_argument("--allow-partial", action="store_true",
+                        help="Conserva la mayor cantidad de sesiones posibles si falta capacidad.")
     parser.add_argument("--time-limit", type=float, default=5.0, help="Segundos máximos de búsqueda de CP-SAT.")
     args = parser.parse_args()
     if args.budget < 0:
@@ -50,6 +51,8 @@ def main():
         parser.error("--preserve-existing requiere --block.")
     if args.baseline and not args.preserve_existing:
         parser.error("--baseline requiere --preserve-existing.")
+    if args.allow_partial and not args.preserve_existing:
+        parser.error("--allow-partial requiere --preserve-existing.")
     if not isfinite(args.time_limit) or args.time_limit <= 0:
         parser.error("--time-limit debe ser positivo y finito.")
     try:
@@ -78,7 +81,8 @@ def main():
             if score.hard != score.pending:
                 raise ValueError("El horario de referencia contiene asignaciones incompatibles con el escenario original.")
             report = {"block": block, "baseline": {"schedule": schedule, "feasible": score.hard == 0},
-                      "replan": exact_solution(problem, args.time_limit, baseline=schedule)}
+                      "replan": exact_solution(problem, args.time_limit, baseline=schedule,
+                                               allow_partial=args.allow_partial)}
         else:
             report = compare(data, args.seed, args.budget)
     except (OSError, ValueError) as error:

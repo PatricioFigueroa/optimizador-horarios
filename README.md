@@ -71,6 +71,13 @@ dentro de estas reglas. `FEASIBLE` indica que CP-SAT encontró una solución sin
 certificarlo. `INFEASIBLE` certifica que no existe un horario completo y
 `UNKNOWN` indica que el solver no pudo resolverlo dentro del límite.
 
+Agrega `--allow-partial` para conservar la mayor cantidad de sesiones cuando
+falta capacidad. Primero minimiza las sesiones pendientes. Luego minimiza
+los cambios al horario anterior y el costo blando, en ese orden. Por ejemplo,
+al bloquear el laboratorio en el bloque 6 del colegio saturado, CP-SAT
+certifica que deben quedar pendientes al menos 1 de las 36 sesiones y
+encuentra un horario que mantiene las otras 35 asignaciones.
+
 Para repetir la evaluación de cierres, ejecuta `python -m benchmarks.replan`.
 En el colegio de ejemplo, cerrar por separado las 18 combinaciones ocupadas de
 bloque y sala produjo horarios completos en ambos métodos. Recalcular con el

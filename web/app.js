@@ -177,6 +177,12 @@ function samePosition(a, b) {
 function renderCalendar(schedule, baseline) {
   const roomStyles = new Map(scenario.rooms.map((room, i) => [room, 'room-' + (i % 3)]));
   const bySlot = new Map();
+  const unavailable = new Map();
+  const closures = activeBlock ? [...(scenario.blocked ?? []), activeBlock] : (scenario.blocked ?? []);
+  for (const [slot, room] of closures) {
+    if (!unavailable.has(slot)) unavailable.set(slot, new Set());
+    unavailable.get(slot).add(room);
+  }
   const periodCount = scenario.periods.length;
   schedule.forEach((position, i) => {
     if (!position) return;
@@ -209,7 +215,9 @@ function renderCalendar(schedule, baseline) {
     for (const day of visibleDays) {
       const slot = day * periodCount + period;
       const cell = node('td');
-      if (activeBlock?.[0] === slot) cell.append(node('span', 'closure', activeBlock[1] + ' no disponible'));
+      for (const room of unavailable.get(slot) ?? []) {
+        cell.append(node('span', 'closure', room + ' no disponible'));
+      }
       for (const item of bySlot.get(slot) || []) {
         const session = node('div', 'session ' + roomStyles.get(item.room));
         session.classList.toggle('moved', item.moved);

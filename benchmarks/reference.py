@@ -6,12 +6,13 @@ from ortools.sat.python import cp_model
 from web.engine import GAP_COST, PREFERENCE_COST, score_schedule, validate_schedule
 
 
-def exact_solution(problem, time_limit=5, *, baseline=None):
+def exact_solution(problem, time_limit=5, *, baseline=None, allow_partial=False):
     """Minimize soft cost, optionally prioritizing preservation of assigned sessions."""
     if baseline is not None and len(baseline) != len(problem.sessions):
         raise ValueError("El horario de referencia debe tener una posición por sesión.")
     model = cp_model.CpModel()
     assignments = []
+    unassigned = []
     teacher_slots, group_slots, room_slots = defaultdict(list), defaultdict(list), defaultdict(list)
     teacher_periods = len(problem.periods)
     slot_count = teacher_periods * len(problem.days)
@@ -26,7 +27,12 @@ def exact_solution(problem, time_limit=5, *, baseline=None):
             room_slots[room, slot].append(chosen)
             if session.preferred and slot not in session.preferred:
                 preferences.append(chosen)
-        model.add_exactly_one(choices.values())
+        options = list(choices.values())
+        if allow_partial:
+            missing = model.new_bool_var(f"pending_{i}")
+            unassigned.append(missing)
+            options.append(missing)
+        model.add_exactly_one(options)
         assignments.append(choices)
 
     for items in (teacher_slots, group_slots, room_slots):
@@ -63,7 +69,8 @@ def exact_solution(problem, time_limit=5, *, baseline=None):
     if baseline is not None:
         movement_cost = sum(1 - choices.get(previous, 0) for choices, previous in zip(assignments, baseline)
                             if previous is not None)
-    model.minimize(problem.hard_weight * movement_cost + soft_cost if baseline is not None else soft_cost)
+    pending_weight = (len(problem.sessions) + 1) * problem.hard_weight
+    model.minimize(pending_weight * sum(unassigned) + problem.hard_weight * movement_cost + soft_cost)
 
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
@@ -73,8 +80,10 @@ def exact_solution(problem, time_limit=5, *, baseline=None):
     result = {"status": solver.status_name(status), "objective": None, "schedule": None}
     if baseline is not None:
         result["moved"] = None
+    if allow_partial:
+        result["pending"] = None
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        schedule = tuple(next(position for position, variable in choices.items() if solver.value(variable))
+        schedule = tuple(next((position for position, variable in choices.items() if solver.value(variable)), None)
                          for choices in assignments)
         score = score_schedule(problem, schedule)
         value = score.soft
@@ -82,7 +91,11 @@ def exact_solution(problem, time_limit=5, *, baseline=None):
             moved = sum(previous is not None and previous != current for previous, current in zip(baseline, schedule))
             result["moved"] = moved
             value += problem.hard_weight * moved
-        if not validate_schedule(problem, schedule) or value != round(solver.objective_value):
+        if allow_partial:
+            result["pending"] = score.pending
+            value += pending_weight * score.pending
+        valid = validate_schedule(problem, schedule) if score.pending == 0 else allow_partial and score.hard == score.pending
+        if not valid or value != round(solver.objective_value):
             raise RuntimeError("La solución de referencia no coincide con las reglas del motor.")
         result.update(objective=score.soft, schedule=schedule)
     return result
