@@ -6,7 +6,10 @@ from ortools.sat.python import cp_model
 from web.engine import GAP_COST, PREFERENCE_COST, score_schedule, validate_schedule
 
 
-def exact_solution(problem, time_limit=5):
+def exact_solution(problem, time_limit=5, *, baseline=None):
+    """Minimize soft cost, optionally prioritizing preservation of assigned sessions."""
+    if baseline is not None and len(baseline) != len(problem.sessions):
+        raise ValueError("El horario de referencia debe tener una posición por sesión.")
     model = cp_model.CpModel()
     assignments = []
     teacher_slots, group_slots, room_slots = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -55,7 +58,12 @@ def exact_solution(problem, time_limit=5):
                 model.add(gap + busy[period] <= 1)
                 model.add(gap >= left + right - busy[period] - 1)
                 gaps.append(gap)
-    model.minimize(GAP_COST * sum(gaps) + PREFERENCE_COST * sum(preferences))
+    soft_cost = GAP_COST * sum(gaps) + PREFERENCE_COST * sum(preferences)
+    movement_cost = 0
+    if baseline is not None:
+        movement_cost = sum(1 - choices.get(previous, 0) for choices, previous in zip(assignments, baseline)
+                            if previous is not None)
+    model.minimize(problem.hard_weight * movement_cost + soft_cost if baseline is not None else soft_cost)
 
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
@@ -63,11 +71,18 @@ def exact_solution(problem, time_limit=5):
     solver.parameters.max_time_in_seconds = time_limit
     status = solver.solve(model)
     result = {"status": solver.status_name(status), "objective": None, "schedule": None}
+    if baseline is not None:
+        result["moved"] = None
     if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         schedule = tuple(next(position for position, variable in choices.items() if solver.value(variable))
                          for choices in assignments)
         score = score_schedule(problem, schedule)
-        if not validate_schedule(problem, schedule) or score.soft != round(solver.objective_value):
+        value = score.soft
+        if baseline is not None:
+            moved = sum(previous is not None and previous != current for previous, current in zip(baseline, schedule))
+            result["moved"] = moved
+            value += problem.hard_weight * moved
+        if not validate_schedule(problem, schedule) or value != round(solver.objective_value):
             raise RuntimeError("La solución de referencia no coincide con las reglas del motor.")
         result.update(objective=score.soft, schedule=schedule)
     return result
