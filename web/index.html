@@ -78,10 +78,13 @@
             <h2 id="schedule-title">Horario semanal</h2>
             <p id="schedule-method">Búsqueda híbrida</p>
           </div>
-          <span id="status" class="status" role="status">Cargando motor…</span>
+          <div>
+            <span id="status" class="status" role="status">Cargando motor…</span>
+            <button id="cancel" type="button" class="plain" hidden>Cancelar cálculo</button>
+          </div>
         </div>
         <div class="summary" id="summary" aria-label="Métricas del horario">
-          <div><span>Costo de preferencias</span><strong id="metric-cost">—</strong><small>Menor es mejor</small></div>
+          <div><span>Costo blando</span><strong id="metric-cost">—</strong><small>Horas muertas y preferencias</small></div>
           <div><span>Horas muertas</span><strong id="metric-gaps">—</strong><small>Bloques libres entre clases</small></div>
           <div><span>Fuera de preferencia</span><strong id="metric-preferences">—</strong><small>Sesiones asignadas</small></div>
         </div>

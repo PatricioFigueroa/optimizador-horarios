@@ -40,6 +40,7 @@ function setBusy(value) {
   $('scenario').disabled = value || !scenarios;
   $('scenario-file').disabled = value || !scenarios;
   $('export').disabled = value || !report;
+  $('cancel').hidden = !value || !worker;
   $('calendar').setAttribute('aria-busy', String(value));
   if (value) {
     $('status').className = 'status';
@@ -57,9 +58,10 @@ function showError(message, retry = true) {
 }
 
 function startWorker() {
-  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }) => {
-    if (data.id !== requestId) return;
+  const instance = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  worker = instance;
+  instance.onmessage = ({ data }) => {
+    if (worker !== instance || data.id !== requestId) return;
     if (data.error) {
       if (!data.validation) {
         worker.terminate();
@@ -90,7 +92,8 @@ function startWorker() {
     setBusy(false);
     render();
   };
-  worker.onerror = () => {
+  instance.onerror = () => {
+    if (worker !== instance) return;
     worker.terminate();
     worker = null;
     pendingImport = null;
@@ -112,12 +115,12 @@ function run(block) {
   submitScenario(scenario, block);
 }
 
-function submitScenario(source, block) {
+function submitScenario(source, block, id = ++requestId) {
   if (!worker) startWorker();
   $('fatal').hidden = true;
   setBusy(true);
   const input = block ? { ...source, blocked: [...(source.blocked ?? []), block] } : source;
-  worker.postMessage({ id: ++requestId, scenario: input, seed, budget });
+  worker.postMessage({ id, scenario: input, seed, budget });
 }
 
 function render() {
@@ -253,6 +256,15 @@ $('retry').addEventListener('click', () => {
   else start();
 });
 
+$('cancel').addEventListener('click', () => {
+  if (!busy || !worker) return;
+  requestId++;
+  worker.terminate();
+  worker = pendingImport = null;
+  requestedBlock = activeBlock;
+  showError('Cálculo cancelado.', !report);
+});
+
 $('scenario').addEventListener('change', () => {
   openScenario($('scenario').value);
 });
@@ -261,9 +273,12 @@ $('scenario-file').addEventListener('change', async (event) => {
   const file = event.target.files?.[0];
   event.target.value = '';
   if (!file || busy) return;
+  const fileRequestId = ++requestId;
   setBusy(true);
   try {
-    const data = JSON.parse(await file.text());
+    const contents = await file.text();
+    if (requestId !== fileRequestId) return;
+    const data = JSON.parse(contents);
     const imported = data && !Object.hasOwn(data, 'sessions') ? data.scenario : data;
     if (!imported || Array.isArray(imported) || typeof imported !== 'object') {
       throw new Error('El archivo debe contener un objeto de escenario en formato JSON.');
@@ -272,8 +287,9 @@ $('scenario-file').addEventListener('change', async (event) => {
       throw new Error('El nombre del escenario debe ser texto.');
     }
     pendingImport = imported;
-    submitScenario(imported, null);
+    submitScenario(imported, null, fileRequestId);
   } catch (error) {
+    if (requestId !== fileRequestId) return;
     pendingImport = null;
     showError(error instanceof SyntaxError ? 'El archivo no contiene JSON válido.' : error.message, false);
   }

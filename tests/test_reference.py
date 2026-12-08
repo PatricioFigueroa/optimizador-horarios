@@ -60,9 +60,16 @@ class ExactReferenceTests(unittest.TestCase):
         self.assertEqual(result["schedule"][0], (0, "R0"))
 
     def test_partial_replan_fills_every_session_when_possible(self):
-        p = graph_problem(3, 3)
-        result = exact_solution(p, baseline=((0, "R0"), None, None), allow_partial=True)
-        self.assertEqual((result["status"], result["pending"], result["moved"]), ("OPTIMAL", 0, 0))
+        p = Problem.from_dict({
+            "days": ["Lunes"], "periods": ["1", "2"], "rooms": ["R"],
+            "sessions": [
+                {"id": "A", "title": "A", "teacher": "P", "group": "G", "rooms": ["R"]},
+                {"id": "B", "title": "B", "teacher": "P", "group": "G", "rooms": ["R"], "allowed": [0]},
+            ],
+        })
+        result = exact_solution(p, baseline=((0, "R"), None), allow_partial=True)
+        self.assertEqual((result["status"], result["pending"], result["moved"]), ("OPTIMAL", 0, 1))
+        self.assertEqual(result["schedule"], ((1, "R"), (0, "R")))
 
     def test_baseline_file_matches_sessions_by_id(self):
         p = graph_problem(2, 2)
