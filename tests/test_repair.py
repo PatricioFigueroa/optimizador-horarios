@@ -40,6 +40,23 @@ class RepairTests(unittest.TestCase):
         self.assertEqual(best.values[0], 0)
         self.assertIsNone(best.first_feasible_ms)
 
+    def test_repair_improves_other_sessions_when_one_has_no_domain(self):
+        base = chain()
+        extra = Problem.from_dict({
+            "days": ["Lunes"], "periods": ["0", "1", "2"], "rooms": ["A"],
+            "sessions": [{"id": "W", "title": "W", "teacher": "W", "group": "W",
+                          "rooms": ["A"], "allowed": []}],
+        }).sessions[0]
+        p = Problem(base.days, base.periods, base.rooms, (*base.sessions, extra))
+        idx = ConstraintIndex(p)
+        best = Incumbent(idx, Budget(30))
+        best.consider([0, 0, None, None])
+        repair_neighborhood(idx, best.values, {0, 1, 2, 3}, best, Random(3), 30, stop_on_feasible=True)
+        result = best.result(0)
+        self.assertEqual(result.schedule, ((1, "A"), (2, "A"), (0, "A"), None))
+        self.assertEqual(result.score.hard, 1)
+        self.assertIsNone(result.first_feasible_ms)
+
     def test_reports_partial_for_impossible_problem(self):
         p = Problem.from_dict({
             "days": ["Lunes"], "periods": ["0"], "rooms": ["A"], "blocked": [[0, "A"]],

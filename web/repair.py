@@ -54,18 +54,26 @@ def repair_neighborhood(index, source, released, incumbent, rng, cap, *, style="
     order = index.session_order(rng)
     assigned = len(values) - len(masks)
     paid = sum(index.pref[i][option] for i, option in enumerate(values) if option is not None)
+    # When no full schedule is possible, spend the budget improving the remaining sessions.
+    allow_partial = 0 in index.full
 
     def visit(remaining, count, paid_cost):
         if not remaining:
             incumbent.consider(values)
-            return stop_on_feasible or incumbent.score.soft == 0
+            return incumbent.score.hard == 0 and (stop_on_feasible or incumbent.score.soft == 0)
         if budget.used >= end:
             return True
-        # Missing values in a partial schedule can still improve the incumbent.
         if any(not mask for mask in remaining.values()):
-            if count >= len(values) - incumbent.score.hard:
+            if not allow_partial:
+                if count >= len(values) - incumbent.score.hard:
+                    incumbent.consider(values)
+                return False
+            remaining = {i: mask for i, mask in remaining.items() if mask}
+            if len(values) - count - len(remaining) > incumbent.score.hard:
+                return False
+            if not remaining:
                 incumbent.consider(values)
-            return False
+                return False
         if incumbent.score.hard == 0:
             # Hours spent idle in a partial schedule may decrease. The preference bound is safe.
             unavoidable = sum(not (mask & index.preferred_options[i]) for i, mask in remaining.items())

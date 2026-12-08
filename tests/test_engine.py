@@ -62,6 +62,32 @@ class SchedulingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             problem([])
 
+    def test_rejects_malformed_scenarios(self):
+        base = {"days": ["Lunes"], "periods": ["08:30"], "rooms": ["R"],
+                "sessions": [session("A", allowed=[0])]}
+        cases = [
+            ([], "objeto JSON"),
+            ({**base, "days": "Lunes"}, "days"),
+            ({**base, "sessions": [None]}, r"sessions\[0\]"),
+            ({**base, "sessions": [{"id": "A"}]}, "title"),
+            ({**base, "sessions": [session("A", allowed=[True])]}, "allowed"),
+            ({**base, "sessions": [session("A", allowed=[0], preferred=[0.0])]}, "preferred"),
+            ({**base, "sessions": [session("A", allowed=[0], room="X")]}, "salas"),
+            ({**base, "blocked": [[False, "R"]]}, "bloqueo"),
+            ({**base, "conflicts": [["A"]]}, "dos elementos"),
+            ({**base, "conflicts": [["A", {"id": "B"}]]}, "sesiones distintas"),
+        ]
+        for data, message in cases:
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, message):
+                Problem.from_dict(data)
+
+    def test_optional_fields_default_to_full_availability(self):
+        p = Problem.from_dict({"days": ["Lunes"], "periods": ["1", "2"], "rooms": ["R"],
+                               "sessions": [{"id": "A", "title": "A", "teacher": "P", "group": "G",
+                                             "rooms": ["R"]}]})
+        self.assertEqual(p.domains(), (((0, "R"), (1, "R")),))
+        self.assertFalse(p.sessions[0].preferred)
+
     def test_all_rooms_blocked_leaves_sessions_pending(self):
         p = problem([session("a"), session("b", room="S")],
                     blocked=[(slot, room) for slot in range(3) for room in "RST"])
