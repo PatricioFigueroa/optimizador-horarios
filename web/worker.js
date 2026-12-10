@@ -33,7 +33,8 @@ else:
 json.dumps(response)
 `);
     self.postMessage({ id: data.id, ...JSON.parse(serialized) });
-  } catch {
+  } catch (error) {
+    console.error(error);
     self.postMessage({ id: data.id, error: 'No se pudo ejecutar el motor. Intenta recalcular.' });
   }
 };

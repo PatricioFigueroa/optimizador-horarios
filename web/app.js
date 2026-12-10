@@ -275,6 +275,8 @@ $('scenario-file').addEventListener('change', async (event) => {
   if (!file || busy) return;
   const fileRequestId = ++requestId;
   setBusy(true);
+  // Reading a local file is quick; cancelling here would only discard the loaded engine.
+  $('cancel').hidden = true;
   try {
     const contents = await file.text();
     if (requestId !== fileRequestId) return;
@@ -316,8 +318,9 @@ $('export').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
   const link = node('a');
   link.href = url;
-  link.download = (scenario.name || 'horario').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '') + '-solucion.json';
+  const fileName = (scenario.name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '');
+  link.download = (fileName || 'horario') + '-solucion.json';
   document.body.append(link);
   link.click();
   link.remove();
