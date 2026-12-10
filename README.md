@@ -204,7 +204,7 @@ influye el presupuesto de búsqueda. Se puede repetir con
 
 ## Autoría y antecedente
 
-**Trabajo original de Patricio Figueroa y Gabriel Sanzana.** La demo, el modelo
+**Coautores del trabajo original** — Patricio Figueroa y [Gabriel Sanzana](https://github.com/GabrielSanzana). La demo, el modelo
 escolar y el benchmark de este repositorio son una implementación posterior
 basada en ese informe y en su notebook de búsqueda local.
 
