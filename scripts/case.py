@@ -9,8 +9,18 @@ from web.engine import Problem, compare, score_schedule
 DEMO = Path(__file__).resolve().parents[1] / "web" / "demo.json"
 
 
-def read_baseline(path, problem):
-    data = json.loads(path.read_text(encoding="utf-8"))
+def read_inputs(instance, baseline):
+    """Return the scenario and the exported solution. A solution's own scenario keeps the closures it was built with."""
+    solution = json.loads(baseline.read_text(encoding="utf-8")) if baseline else None
+    embedded = solution.get("scenario") if isinstance(solution, dict) else None
+    if embedded is None:
+        return json.loads((instance or DEMO).read_text(encoding="utf-8")), solution
+    if instance:
+        raise ValueError("La solución ya incluye su escenario: no indiques otro archivo de escenario.")
+    return embedded, solution
+
+
+def read_baseline(data, problem):
     rows = data.get("schedule") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         raise ValueError("El archivo de referencia debe contener la lista schedule exportada por la demo.")
@@ -33,14 +43,15 @@ def read_baseline(path, problem):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("instance", nargs="?", type=Path, default=DEMO)
+    parser.add_argument("instance", nargs="?", type=Path)
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--budget", type=int, default=3000)
     parser.add_argument("--block", nargs=2, metavar=("SLOT", "ROOM"))
     parser.add_argument("--preserve-existing", action="store_true",
                         help="Con CP-SAT, minimiza los cambios al horario previo al bloqueo.")
     parser.add_argument("--baseline", type=Path,
-                        help="Solución JSON exportada por la demo. Si se omite, calcula el horario híbrido previo.")
+                        help="Solución JSON exportada por la demo; usa el escenario guardado en ella. "
+                             "Si se omite, calcula el horario híbrido previo.")
     parser.add_argument("--allow-partial", action="store_true",
                         help="Conserva la mayor cantidad de sesiones posibles si falta capacidad.")
     parser.add_argument("--time-limit", type=float, default=5.0, help="Segundos máximos de búsqueda de CP-SAT.")
@@ -56,7 +67,7 @@ def main():
     if not isfinite(args.time_limit) or args.time_limit <= 0:
         parser.error("--time-limit debe ser positivo y finito.")
     try:
-        data = json.loads(args.instance.read_text(encoding="utf-8"))
+        data, solution = read_inputs(args.instance, args.baseline)
         initial = Problem.from_dict(data)
         if args.block:
             slot, room = args.block
@@ -75,7 +86,7 @@ def main():
             from web.repair import optimize_guided
 
             problem = Problem.from_dict(data)
-            schedule = (read_baseline(args.baseline, initial) if args.baseline
+            schedule = (read_baseline(solution, initial) if args.baseline
                         else optimize_guided(initial, "híbrido", args.seed, args.budget).schedule)
             score = score_schedule(initial, schedule)
             if score.hard != score.pending:

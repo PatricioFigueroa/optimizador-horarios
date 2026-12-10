@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from benchmarks.reference import exact_solution
-from scripts.case import read_baseline
+from scripts.case import read_baseline, read_inputs
 from web.engine import Problem
 
 
@@ -71,14 +71,22 @@ class ExactReferenceTests(unittest.TestCase):
         self.assertEqual((result["status"], result["pending"], result["moved"]), ("OPTIMAL", 0, 1))
         self.assertEqual(result["schedule"], ((1, "R"), (0, "R")))
 
-    def test_baseline_file_matches_sessions_by_id(self):
+    def test_baseline_matches_sessions_by_id(self):
         p = graph_problem(2, 2)
+        placed = {"session_id": "0", "block": 0, "room": "R0"}
+        pending = {"session_id": "1", "block": None, "room": None}
+        self.assertEqual(read_baseline({"schedule": [pending, placed]}, p), ((0, "R0"), None))
+        with self.assertRaisesRegex(ValueError, "deben coincidir"):
+            read_baseline({"schedule": [pending]}, p)
+
+    def test_exported_solution_supplies_its_own_scenario(self):
+        embedded = {"days": ["Lunes"], "blocked": [[0, "R0"]]}
         with TemporaryDirectory() as directory:
-            path = Path(directory) / "baseline.json"
-            placed = {"session_id": "0", "block": 0, "room": "R0"}
-            pending = {"session_id": "1", "block": None, "room": None}
-            path.write_text(json.dumps({"schedule": [pending, placed]}), encoding="utf-8")
-            self.assertEqual(read_baseline(path, p), ((0, "R0"), None))
-            path.write_text(json.dumps({"schedule": [pending]}), encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "deben coincidir"):
-                read_baseline(path, p)
+            solution, other = Path(directory) / "solucion.json", Path(directory) / "escenario.json"
+            other.write_text(json.dumps({"days": ["Martes"]}), encoding="utf-8")
+            solution.write_text(json.dumps({"scenario": embedded, "schedule": []}), encoding="utf-8")
+            self.assertEqual(read_inputs(None, solution)[0], embedded)
+            with self.assertRaisesRegex(ValueError, "ya incluye su escenario"):
+                read_inputs(other, solution)
+            solution.write_text(json.dumps({"schedule": []}), encoding="utf-8")
+            self.assertEqual(read_inputs(other, solution)[0], {"days": ["Martes"]})

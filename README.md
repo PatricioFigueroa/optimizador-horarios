@@ -63,8 +63,9 @@ python -m scripts.case --block 7 Laboratorio --preserve-existing
 ```
 
 Por defecto parte del horario híbrido anterior al bloqueo. Para usar una
-solución descargada desde la demo, agrega `--baseline horario-solucion.json`
-y pasa como primer argumento el archivo de escenario original. Se considera
+solución descargada desde la demo, agrega `--baseline horario-solucion.json`.
+El escenario se lee de ese mismo archivo, con los bloqueos que ya tenía al
+descargarlo, así que no indiques otro escenario. Se considera
 un cambio si varía el bloque o la sala de una sesión previamente asignada.
 Completar una sesión pendiente no es un cambio. `OPTIMAL` certifica el mínimo
 dentro de estas reglas. `FEASIBLE` indica que CP-SAT encontró una solución sin
@@ -76,7 +77,13 @@ falta capacidad. Primero minimiza las sesiones pendientes. Luego minimiza
 los cambios al horario anterior y el costo blando, en ese orden. Por ejemplo,
 al bloquear el laboratorio en el bloque 6 del colegio saturado, CP-SAT
 certifica que deben quedar pendientes al menos 1 de las 36 sesiones y
-encuentra un horario que mantiene las otras 35 asignaciones.
+encuentra un horario que mantiene las otras 35 asignaciones. Ese caso
+necesita `--time-limit 60`: con el límite por defecto de 5 segundos puede
+quedar en `FEASIBLE`.
+
+```sh
+python -m scripts.case web/demo-saturated.json --block 6 Laboratorio --preserve-existing --allow-partial --time-limit 60
+```
 
 Para repetir la evaluación de cierres, ejecuta `python -m benchmarks.replan`.
 En el colegio de ejemplo, cerrar por separado las 18 combinaciones ocupadas de
